@@ -31,13 +31,15 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         return entity;
     }
 
-    public async Task UpdateAsync(T entity)
+    public async Task UpdateAsync(int id, T entity)
     {
-        _dbSet.Update(entity);
-        await Task.CompletedTask;
+        var entry = await _dbSet.FindAsync(id);
+        if (entry == null) return;
+
+        _dbSet.Entry(entry).CurrentValues.SetValues(entity);
     }
 
-    public async Task DeleteLogicalAsync(T entity)
+    public async Task DeleteLogicalAsync(int id, T entity)
     {
         var isActiveProperty = typeof(T).GetProperty("IsActive");
         if (isActiveProperty != null && isActiveProperty.PropertyType == typeof(bool))
@@ -47,10 +49,10 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
             var updatedAtProperty = typeof(T).GetProperty("UpdatedAt");
             if (updatedAtProperty != null && updatedAtProperty.PropertyType == typeof(DateTime))
             {
-                updatedAtProperty.SetValue(entity, DateTime.UtcNow);
+                updatedAtProperty.SetValue(entity, DateTime.Now);
             }
 
-            await UpdateAsync(entity);
+            await UpdateAsync(id, entity);
         }
         else
         {
