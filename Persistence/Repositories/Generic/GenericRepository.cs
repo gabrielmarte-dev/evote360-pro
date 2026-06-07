@@ -47,7 +47,7 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
             var updatedAtProperty = typeof(T).GetProperty("UpdatedAt");
             if (updatedAtProperty != null && updatedAtProperty.PropertyType == typeof(DateTime))
             {
-                updatedAtProperty.SetValue(entity, DateTime.Now);
+                updatedAtProperty.SetValue(entity, DateTime.UtcNow);
             }
 
             await UpdateAsync(entity);
