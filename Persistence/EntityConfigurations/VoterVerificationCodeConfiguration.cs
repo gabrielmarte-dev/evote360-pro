@@ -16,8 +16,8 @@ public class VoterVerificationCodeConfiguration : IEntityTypeConfiguration<Voter
 
         #region Property Configuration
         builder.Property(vvc => vvc.CodeHash)
+            .IsRequired()
             .HasMaxLength(256);
-
         builder.Property(vvc => vvc.GeneratedAt)
             .IsRequired();
 
