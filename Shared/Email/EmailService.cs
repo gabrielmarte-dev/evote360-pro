@@ -11,53 +11,34 @@ public class EmailService : IEmailService
 {
     private readonly IEmailSender _emailSender;
 
-    public EmailService(IEmailSender _emailSender)
+    public EmailService(IEmailSender emailSender)
     {
-        this._emailSender = _emailSender;
+       _emailSender = emailSender;
     }
 
-    public Task SendOtpEmailAsync(OtpEmailDto dto)
+    public async Task SendOtpEmailAsync(OtpEmailDto dto)
     {
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var template = LoadTemplate("OtpEmailTemplate.html");
-                var bodyHtml = template
-                    .Replace("{Name}", dto.Name)
-                    .Replace("{Code}", dto.Code);
+        var template = LoadTemplate("OtpEmailTemplate.html");
+        var bodyHtml = template
+            .Replace("{Name}", System.Net.WebUtility.HtmlEncode(dto.Name))
+            .Replace("{Code}", System.Net.WebUtility.HtmlEncode(dto.Code));
 
-                await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Código de Verificación OTP", bodyHtml);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending OTP email: {ex.Message}");
-            }
-        });
-
-        return Task.CompletedTask;
+        await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Código de Verificación OTP", bodyHtml);
     }
 
-    public Task SendVotingSummaryEmailAsync(VotingSummaryEmailDto dto)
+    public async Task SendVotingSummaryEmailAsync(VotingSummaryEmailDto dto)
     {
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var template = LoadTemplate("VotingSummaryEmailTemplate.html");
-                var bodyHtml = template
-                    .Replace("{Name}", dto.Name)
-                    .Replace("{SummaryText}", dto.SummaryText.Replace("\n", "<br/>"));
+        var template = LoadTemplate("VotingSummaryEmailTemplate.html");
+        var encodedSummary = System.Net.WebUtility.HtmlEncode(dto.SummaryText)
+            .Replace("\r\n", "\n")
+            .Replace("\r", "\n")
+            .Replace("\n", "<br/>");
 
-                await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Resumen de Voto Registrado", bodyHtml);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending voting summary email: {ex.Message}");
-            }
-        });
+        var bodyHtml = template
+            .Replace("{Name}", System.Net.WebUtility.HtmlEncode(dto.Name))
+            .Replace("{SummaryText}", encodedSummary);
 
-        return Task.CompletedTask;
+        await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Resumen de Voto Registrado", bodyHtml);
     }
 
     private string LoadTemplate(string templateName)
