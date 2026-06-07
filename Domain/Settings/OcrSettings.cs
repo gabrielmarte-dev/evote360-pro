@@ -2,6 +2,6 @@ namespace Domain.Settings;
 
 public class OcrSettings
 {
-    public required string TessDataPath { get; set; }
-    public required string Language { get; set; }
+    public string? TessDataPath { get; set; }
+    public string? Language { get; set; }
 }

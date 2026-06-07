@@ -1,4 +1,4 @@
-﻿namespace Domain.Settings;
+namespace Domain.Settings;
 
 public class EmailSettings
 {
@@ -6,6 +6,6 @@ public class EmailSettings
     public int Port { get; set; }
     public required string SenderEmail { get; set; }
     public required string SenderName { get; set; }
-    public required string Username { get; set; }
-    public required string Password { get; set; }
+    public string? Username { get; set; }
+    public string? Password { get; set; }
 }
