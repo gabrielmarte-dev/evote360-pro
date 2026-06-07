@@ -15,7 +15,7 @@ public class VoterVerificationCodeRepository : GenericRepository<VoterVerificati
     public async Task<VoterVerificationCode?> GetLatestUnusedCodeAsync(int citizenId, int electionId)
     {
         return await _dbSet
-            .Where(vvc => vvc.CitizenId == citizenId && vvc.ElectionId == electionId && !vvc.IsUsed)
+            .Where(vvc => vvc.CitizenId == citizenId && vvc.ElectionId == electionId && !vvc.IsUsed && vvc.ExpiresAt > DateTime.UtcNow)
             .OrderByDescending(vvc => vvc.GeneratedAt)
             .FirstOrDefaultAsync();
     }
