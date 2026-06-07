@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/Source/" />
+  <Folder Name="/Source/Core/">
+    <Project Path="Application/Application.csproj"/>
+    <Project Path="Domain/Domain.csproj"/>
+  </Folder>
+  <Folder Name="/Source/Infrastructure/">
+    <Project Path="Persistence/Persistence.csproj"/>
+    <Project Path="Shared/Shared.csproj" />
+  </Folder>
+  <Folder Name="/Source/Presentation/" />
+  <Folder Name="/Source/Presentation/WebApp/">
+    <Project Path="Web/Web.csproj" />
+  </Folder>
+</Solution>
