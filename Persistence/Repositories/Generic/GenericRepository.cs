@@ -38,25 +38,4 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
 
         _dbSet.Entry(entry).CurrentValues.SetValues(entity);
     }
-
-    public async Task DeleteLogicalAsync(int id, T entity)
-    {
-        var isActiveProperty = typeof(T).GetProperty("IsActive");
-        if (isActiveProperty != null && isActiveProperty.PropertyType == typeof(bool))
-        {
-            isActiveProperty.SetValue(entity, false);
-
-            var updatedAtProperty = typeof(T).GetProperty("UpdatedAt");
-            if (updatedAtProperty != null && updatedAtProperty.PropertyType == typeof(DateTime))
-            {
-                updatedAtProperty.SetValue(entity, DateTime.Now);
-            }
-
-            await UpdateAsync(id, entity);
-        }
-        else
-        {
-            throw new InvalidOperationException($"The entity {typeof(T).Name} does not support logical deletion because it lacks an 'IsActive' property.");
-        }
-    }
 }

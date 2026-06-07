@@ -1,9 +1,8 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Domain.Interfaces.Generic;
 
 namespace Domain.Interfaces;
 
-public interface IPoliticalPartyRepository : IGenericRepository<PoliticalParty>
+public interface IPoliticalPartyRepository : ILogicalDeleteRepository<PoliticalParty>
 {
-    
 }

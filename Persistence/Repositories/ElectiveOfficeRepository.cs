@@ -5,7 +5,7 @@ using Persistence.Repositories.Generic;
 
 namespace Persistence.Repositories;
 
-public class ElectiveOfficeRepository : GenericRepository<ElectiveOffice>, IElectiveOfficeRepository
+public class ElectiveOfficeRepository : LogicalDeleteRepository<ElectiveOffice>, IElectiveOfficeRepository
 {
     public ElectiveOfficeRepository(ApplicationDbContext dbContext) : base(dbContext)
     {

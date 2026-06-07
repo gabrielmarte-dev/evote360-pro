@@ -5,7 +5,7 @@ using Persistence.Repositories.Generic;
 
 namespace Persistence.Repositories;
 
-public class CandidateRepository : GenericRepository<Candidate>, ICandidateRepository
+public class CandidateRepository : LogicalDeleteRepository<Candidate>, ICandidateRepository
 {
     public CandidateRepository(ApplicationDbContext dbContext) : base(dbContext)
     {

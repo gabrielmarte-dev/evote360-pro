@@ -6,7 +6,7 @@ using Persistence.Repositories.Generic;
 
 namespace Persistence.Repositories;
 
-public class CitizenRepository : GenericRepository<Citizen>, ICitizenRepository
+public class CitizenRepository : LogicalDeleteRepository<Citizen>, ICitizenRepository
 {
     public CitizenRepository(ApplicationDbContext dbContext) : base(dbContext)
     {

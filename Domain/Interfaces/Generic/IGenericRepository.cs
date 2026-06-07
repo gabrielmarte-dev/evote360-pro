@@ -6,5 +6,4 @@ public interface IGenericRepository<T> where T : class
     Task<IReadOnlyList<T>> GetAllAsync();
     Task<T> AddAsync(T entity);
     Task UpdateAsync(int id, T entity);
-    Task DeleteLogicalAsync(int id, T entity);
 }

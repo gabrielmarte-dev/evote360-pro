@@ -6,7 +6,7 @@ using Persistence.Repositories.Generic;
 
 namespace Persistence.Repositories;
 
-public class UserRepository : GenericRepository<User>, IUserRepository
+public class UserRepository : LogicalDeleteRepository<User>, IUserRepository
 {
     public UserRepository(ApplicationDbContext dbContext) : base(dbContext)
     {
