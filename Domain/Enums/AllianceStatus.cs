@@ -4,7 +4,7 @@ namespace Domain.Enums;
 
 public enum AllianceStatus
 {
-    [Display(Name = "Pediente")]
+    [Display(Name = "Pendiente")]
     Pending,
     [Display(Name = "Aceptada")]
     Accepted,
