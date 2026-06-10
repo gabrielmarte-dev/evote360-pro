@@ -1,0 +1,49 @@
+@using Domain.Enums
+@{
+    ViewData["Title"] = "Acceso Denegado";
+}
+
+<div class="flex items-center justify-center min-h-[50vh] py-12">
+    <div class="max-w-md w-full bg-white border border-gray-200 shadow-md rounded-lg p-8 text-center">
+        <div class="mb-4 flex justify-center">
+            <div class="bg-red-50 text-red-500 rounded-full p-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+        </div>
+
+        <h2 class="text-2xl font-bold text-red-600 mb-2">Acceso Denegado</h2>
+        <p class="text-gray-600 mb-6">No posee permisos para acceder a esta sección.</p>
+
+        <div>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole(UserRole.Admin.ToString()))
+                {
+                    <a asp-controller="Home" asp-action="Index" class="inline-flex justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+                        Volver al Panel de Admin
+                    </a>
+                }
+                else if (User.IsInRole(UserRole.Leader.ToString()))
+                {
+                    <a asp-controller="Dirigente" asp-action="Index" class="inline-flex justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+                        Volver al Portal de Dirigente
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Home" asp-action="Index" class="inline-flex justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+                        Volver al Inicio
+                    </a>
+                }
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login" class="inline-flex justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+                    Iniciar Sesión
+                </a>
+            }
+        </div>
+    </div>
+</div>
