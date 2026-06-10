@@ -1,0 +1,14 @@
+using Application.Interfaces;
+using Application.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Application.Config;
+
+public static class ApplicationDependencies
+{
+    public static void AddApplicationServices(this IServiceCollection services)
+    {
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IElectiveOfficeService, ElectiveOfficeService>();
+    }
+}
