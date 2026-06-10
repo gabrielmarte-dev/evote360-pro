@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - eVote360 Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
+</head>
+<body class="bg-gray-50 text-gray-950 font-['Inter',sans-serif] min-h-screen flex flex-col">
+    <header class="bg-white border-b border-gray-200 shadow-sm">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex">
+                    <div class="flex-shrink-0 flex items-center">
+                        <a class="text-xl font-bold text-indigo-600 hover:text-indigo-700 transition-colors" asp-area="" asp-controller="Home" asp-action="Index">
+                            eVote360 Pro
+                        </a>
+                    </div>
+                    <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                        <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-area="" asp-controller="Home" asp-action="Index">
+                            Inicio
+                        </a>
+                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+                        {
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-controller="ElectiveOffices" asp-action="Index">
+                                Puestos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-controller="Ciudadanos" asp-action="Index">
+                                Ciudadanos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-controller="PartidosPoliticos" asp-action="Index">
+                                Partidos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-controller="Usuarios" asp-action="Index">
+                                Usuarios
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors" asp-controller="Elecciones" asp-action="Index">
+                                Elecciones
+                            </a>
+                        }
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="text-sm text-gray-600 mr-4">
+                            Hola, <strong class="text-gray-900 font-semibold">@User.Identity.Name</strong>
+                        </span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="inline">
+                            <button type="submit" class="bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-md text-sm font-medium transition-colors">
+                                Cerrar Sesión
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-medium shadow-sm transition-colors" asp-controller="Account" asp-action="Login">
+                            Iniciar Sesión
+                        </a>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+    
+    <div class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
