@@ -1,0 +1,118 @@
+@model EditCitizenViewModel
+
+@{
+    ViewData["Title"] = "Editar Ciudadano";
+}
+
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6">
+        <a asp-action="Index" class="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-900 transition-colors">
+            <svg class="mr-1.5 h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+            </svg>
+            Volver al listado
+        </a>
+    </div>
+
+    <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg overflow-hidden">
+        <div class="px-4 py-5 sm:px-6 bg-gray-50 border-b border-gray-200">
+            <h3 class="text-base font-semibold leading-6 text-gray-900">Editar Ciudadano</h3>
+            <p class="mt-1 text-sm text-gray-600">Modifique los datos del ciudadano.</p>
+        </div>
+
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="p-6 space-y-6">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="ModelOnly" class="rounded-md bg-red-50 p-4 border border-red-200 text-sm text-red-600"></div>
+            }
+
+            <div class="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-4">
+                <div>
+                    <label asp-for="FirstName" class="block text-sm font-medium leading-6 text-gray-900"></label>
+                    <div class="mt-2">
+                        <input asp-for="FirstName" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6" />
+                    </div>
+                    <span asp-validation-for="FirstName" class="text-red-600 text-xs mt-1 block"></span>
+                </div>
+
+                <div>
+                    <label asp-for="LastName" class="block text-sm font-medium leading-6 text-gray-900"></label>
+                    <div class="mt-2">
+                        <input asp-for="LastName" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6" />
+                    </div>
+                    <span asp-validation-for="LastName" class="text-red-600 text-xs mt-1 block"></span>
+                </div>
+            </div>
+
+            <div>
+                <label asp-for="IdentityDocumentNumber" class="block text-sm font-medium leading-6 text-gray-900"></label>
+                <div class="mt-2">
+                    <input asp-for="IdentityDocumentNumber" id="IdentityDocumentNumber" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-mono" placeholder="000-0000000-0" />
+                </div>
+                <span asp-validation-for="IdentityDocumentNumber" class="text-red-600 text-xs mt-1 block"></span>
+            </div>
+
+            <div>
+                <label asp-for="Email" class="block text-sm font-medium leading-6 text-gray-900"></label>
+                <div class="mt-2">
+                    <input asp-for="Email" type="email" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6" />
+                </div>
+                <span asp-validation-for="Email" class="text-red-600 text-xs mt-1 block"></span>
+            </div>
+
+            <div class="relative flex items-start">
+                <div class="flex h-6 items-center">
+                    <input asp-for="IsActive" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600" />
+                </div>
+                <div class="ml-3 text-sm leading-6">
+                    <label asp-for="IsActive" class="font-medium text-gray-900">Activo</label>
+                    <p class="text-gray-500 text-xs">Si se desactiva, no podrá participar en nuevos procesos electorales.</p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-x-4 pt-4 border-t border-gray-200">
+                <a asp-action="Index" class="text-sm font-semibold leading-6 text-gray-900 hover:text-gray-600 transition-colors">Cancelar</a>
+                <button type="submit" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors">
+                    Actualizar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('IdentityDocumentNumber');
+            if (input) {
+                const formatInput = function(e) {
+                    let value = e.target.value.replace(/\D/g, '');
+                    if (value.length > 11) value = value.substring(0, 11);
+                    
+                    let formatted = '';
+                    if (value.length > 0) {
+                        formatted += value.substring(0, Math.min(value.length, 3));
+                    }
+                    if (value.length > 3) {
+                        formatted += '-' + value.substring(3, Math.min(value.length, 10));
+                    }
+                    if (value.length > 10) {
+                        formatted += '-' + value.substring(10, 11);
+                    }
+                    e.target.value = formatted;
+                };
+
+                input.addEventListener('input', formatInput);
+                // Formatear valor inicial
+                if (input.value) {
+                    formatInput({ target: input });
+                }
+            }
+        });
+    </script>
+}
