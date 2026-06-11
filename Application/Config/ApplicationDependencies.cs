@@ -10,5 +10,6 @@ public static class ApplicationDependencies
     {
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IElectiveOfficeService, ElectiveOfficeService>();
+        services.AddScoped<ICitizenService, CitizenService>();
     }
 }
