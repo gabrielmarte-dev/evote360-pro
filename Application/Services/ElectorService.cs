@@ -598,6 +598,130 @@ public class ElectorService : IElectorService
         return Result.Success();
     }
 
+    public async Task<Result> FinalizeVotingAsync(int citizenId)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        var citizen = await _citizenRepository.GetByIdAsync(citizenId);
+        if (citizen == null || !citizen.IsActive)
+        {
+            return Result.Failure("El ciudadano no existe o se encuentra inactivo.");
+        }
+
+        // Obtener participación
+        var participations = await _electionParticipationRepository.GetAllAsync();
+        var participation = participations.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+        if (participation == null)
+        {
+            return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+        }
+
+        if (participation.VotingCompleted)
+        {
+            return Result.Failure("Usted ya ha completado su votación para este proceso electoral.");
+        }
+
+        // Generar token hash y obtener boleta
+        var tokenHash = GetAnonymousTokenHash(citizenId, activeElection.Id);
+        var ballots = await _anonymousBallotRepository.GetAllAsync();
+        var ballot = ballots.FirstOrDefault(b => b.AnonymousTokenHash == tokenHash && b.ElectionId == activeElection.Id);
+        if (ballot == null)
+        {
+            return Result.Failure("No se encontró una boleta electoral iniciada para este ciudadano.");
+        }
+
+        // Obtener todos los puestos electivos activos
+        var allOffices = await _electiveOfficeRepository.GetAllAsync();
+        var activeOffices = allOffices.Where(o => o.IsActive).ToList();
+
+        // Obtener los votos registrados
+        var allVotes = await _voteRepository.GetAllAsync();
+        var ballotVotes = allVotes.Where(v => v.AnonymousBallotId == ballot.Id).ToList();
+
+        // Verificar completitud
+        var unvotedOffices = activeOffices.Where(o => !ballotVotes.Any(v => v.ElectiveOfficeId == o.Id)).ToList();
+        if (unvotedOffices.Any())
+        {
+            var listText = string.Join(", ", unvotedOffices.Select(o => o.Name));
+            return Result.Failure($"Debe completar su selección para los siguientes puestos electivos: {listText}.");
+        }
+
+        // Construir el cuerpo del correo de resumen
+        var allCandidates = await _candidateRepository.GetAllAsync();
+        var activeCandidates = allCandidates.ToDictionary(c => c.Id);
+
+        var allParties = await _politicalPartyRepository.GetAllAsync();
+        var activeParties = allParties.ToDictionary(p => p.Id);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Su proceso de votación ha sido completado correctamente.");
+        sb.AppendLine();
+        sb.AppendLine("Resumen de selección:");
+        sb.AppendLine();
+        sb.AppendLine($"Elección: {activeElection.Name}");
+        sb.AppendLine();
+
+        foreach (var office in activeOffices)
+        {
+            var vote = ballotVotes.FirstOrDefault(v => v.ElectiveOfficeId == office.Id);
+            sb.AppendLine($"Puesto: {office.Name}");
+            if (vote == null || vote.IsNoneOption)
+            {
+                sb.AppendLine("Selección: Ninguno");
+            }
+            else
+            {
+                var candidate = activeCandidates.GetValueOrDefault(vote.CandidateId ?? 0);
+                var party = activeParties.GetValueOrDefault(vote.PoliticalPartyId ?? 0);
+
+                sb.AppendLine($"Selección: {candidate?.FirstName} {candidate?.LastName}");
+                if (party != null)
+                {
+                    sb.AppendLine($"Partido: {party.Name}");
+                }
+            }
+            sb.AppendLine();
+        }
+
+        sb.AppendLine("Gracias por ejercer su derecho al voto.");
+
+        bool emailSent = false;
+        try
+        {
+            await _emailService.SendVotingSummaryEmailAsync(new Application.Dtos.Email.VotingSummaryEmailDto
+            {
+                Email = citizen.Email,
+                Name = $"{citizen.FirstName} {citizen.LastName}",
+                SummaryText = sb.ToString()
+            });
+            emailSent = true;
+        }
+        catch (Exception)
+        {
+            // Marcamos como no enviado, pero permitimos guardar el voto en la base de datos
+            emailSent = false;
+        }
+
+        // Finalizar boleta
+        ballot.Status = BallotStatus.Finished;
+        ballot.FinalizedAt = DateTime.UtcNow;
+        await _anonymousBallotRepository.UpdateAsync(ballot.Id, ballot);
+
+        // Finalizar participación del elector
+        participation.VotingCompleted = true;
+        participation.CompletedAt = DateTime.UtcNow;
+        participation.SummarySent = emailSent;
+        await _electionParticipationRepository.UpdateAsync(participation.Id, participation);
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
+
     private string GetAnonymousTokenHash(int citizenId, int electionId)
     {
         using var sha256 = SHA256.Create();
