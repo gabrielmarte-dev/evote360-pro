@@ -15,4 +15,5 @@ public interface IElectorService
     Task<Result<List<ElectorOfficeDto>>> GetAvailableOfficesAsync(int citizenId);
     Task<Result<ElectorOfficeDetailsDto>> GetOfficeDetailsForVotingAsync(int citizenId, int officeId);
     Task<Result> SaveVoteAsync(int citizenId, int officeId, int? selectedAssignmentId);
+    Task<Result> FinalizeVotingAsync(int citizenId);
 }
