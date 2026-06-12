@@ -13,15 +13,18 @@ public class CandidateService : ICandidateService
 {
     private readonly ICandidateRepository _candidateRepository;
     private readonly IElectionRepository _electionRepository;
+    private readonly IVoteRepository _voteRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public CandidateService(
         ICandidateRepository candidateRepository,
         IElectionRepository electionRepository,
+        IVoteRepository voteRepository,
         IUnitOfWork unitOfWork)
     {
         _candidateRepository = candidateRepository;
         _electionRepository = electionRepository;
+        _voteRepository = voteRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -106,9 +109,14 @@ public class CandidateService : ICandidateService
             return Result<CandidateDto>.Failure("El candidato no existe o no pertenece a su partido.");
         }
 
-        // Validar si la elección está activa
+        // Validar si la elección está activa o si el candidato tiene votos
         var activeElection = await _electionRepository.GetActiveElectionAsync();
-        if (activeElection != null)
+        bool hasActiveElection = activeElection != null;
+
+        var votes = await _voteRepository.GetAllAsync();
+        bool hasVotes = votes.Any(v => v.CandidateId == id);
+
+        if (hasActiveElection || hasVotes)
         {
             bool hasMainFieldChanges = !candidate.FirstName.Equals(dto.FirstName.Trim(), StringComparison.OrdinalIgnoreCase) ||
                                         !candidate.LastName.Equals(dto.LastName.Trim(), StringComparison.OrdinalIgnoreCase) ||
