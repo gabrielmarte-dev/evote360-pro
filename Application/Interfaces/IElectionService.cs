@@ -1,0 +1,12 @@
+using Application.Common;
+using Application.Dtos.Election;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace Application.Interfaces;
+
+public interface IElectionService
+{
+    Task<IReadOnlyList<ElectionDto>> GetAllElectionsAsync();
+    Task<Result<ElectionDto>> CreateElectionAsync(CreateElectionDto dto);
+}
