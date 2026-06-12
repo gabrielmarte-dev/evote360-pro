@@ -10,17 +10,20 @@ public class PoliticalPartyService : IPoliticalPartyService
     private readonly IPoliticalPartyRepository _politicalPartyRepository;
     private readonly ICandidateRepository _candidateRepository;
     private readonly IVoteRepository _voteRepository;
+    private readonly IElectionRepository _electionRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public PoliticalPartyService(
         IPoliticalPartyRepository politicalPartyRepository,
         ICandidateRepository candidateRepository,
         IVoteRepository voteRepository,
+        IElectionRepository electionRepository,
         IUnitOfWork unitOfWork)
     {
         _politicalPartyRepository = politicalPartyRepository;
         _candidateRepository = candidateRepository;
         _voteRepository = voteRepository;
+        _electionRepository = electionRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -122,13 +125,19 @@ public class PoliticalPartyService : IPoliticalPartyService
 
         string normalizedAcronym = dto.Acronym.Trim().ToUpper();
 
-        // Validar cambios en campos principales si el partido tiene votos
+        // Validar cambios en campos principales si el partido tiene votos o hay una elección activa
         bool hasMainFieldChanges = !party.Name.Equals(dto.Name.Trim(), StringComparison.OrdinalIgnoreCase) ||
                                     !party.Acronym.Equals(normalizedAcronym, StringComparison.OrdinalIgnoreCase) ||
                                     !string.Equals(party.LogoUrl, dto.LogoUrl, StringComparison.OrdinalIgnoreCase);
 
         if (hasMainFieldChanges)
         {
+            var activeElection = await _electionRepository.GetActiveElectionAsync();
+            if (activeElection != null)
+            {
+                return Result<PoliticalPartyDto>.Failure("No se pueden modificar los datos principales de este partido político porque ya participó en una elección o hay una elección activa.");
+            }
+
             var votes = await _voteRepository.GetAllAsync();
             bool hasVotes = votes.Any(v => v.PoliticalPartyId == id);
             if (hasVotes)

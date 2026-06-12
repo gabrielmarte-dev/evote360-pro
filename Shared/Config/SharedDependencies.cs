@@ -1,11 +1,10 @@
-
-
 using Application.Interfaces;
 using Domain.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Email;
 using Shared.Ocr;
+using Shared.Security;
 
 namespace Shared.Config;
 
@@ -24,6 +23,7 @@ public static class SharedDependencies
         services.AddScoped<IEmailService, EmailService>();
         services.AddTransient<IOcrEngine, TesseractOcrEngine>();
         services.AddTransient<ITesseractOcrService, TesseractOcrService>();
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
 
         #endregion
     }

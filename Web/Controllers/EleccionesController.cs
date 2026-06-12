@@ -69,4 +69,49 @@ public class EleccionesController : Controller
         TempData["SuccessMessage"] = "Elección creada correctamente.";
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
+    {
+        var result = await _electionService.ActivateElectionAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Elección activada correctamente e inicio del proceso electoral.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Finalize(int id)
+    {
+        var result = await _electionService.FinalizeElectionAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Elección finalizada correctamente. El proceso de votación ha sido cerrado.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Results(int id)
+    {
+        var result = await _electionService.GetElectionResultsAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        return View(result.Value);
+    }
 }
