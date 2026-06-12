@@ -5,6 +5,7 @@ using Domain.Entities;
 using Domain.Enums;
 using Domain.Interfaces;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -15,17 +16,20 @@ public class ElectorService : IElectorService
     private readonly ICitizenRepository _citizenRepository;
     private readonly IElectionRepository _electionRepository;
     private readonly IElectionParticipationRepository _electionParticipationRepository;
+    private readonly ITesseractOcrService _tesseractOcrService;
     private readonly IUnitOfWork _unitOfWork;
 
     public ElectorService(
         ICitizenRepository citizenRepository,
         IElectionRepository electionRepository,
         IElectionParticipationRepository electionParticipationRepository,
+        ITesseractOcrService tesseractOcrService,
         IUnitOfWork unitOfWork)
     {
         _citizenRepository = citizenRepository;
         _electionRepository = electionRepository;
         _electionParticipationRepository = electionParticipationRepository;
+        _tesseractOcrService = tesseractOcrService;
         _unitOfWork = unitOfWork;
     }
 
@@ -90,5 +94,156 @@ public class ElectorService : IElectorService
         };
 
         return Result<CitizenDto>.Success(dto);
+    }
+
+    public async Task<Result> ValidateOcrAsync(int citizenId, byte[] imageBytes)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        var citizen = await _citizenRepository.GetByIdAsync(citizenId);
+        if (citizen == null)
+        {
+            return Result.Failure("El ciudadano no existe.");
+        }
+
+        string ocrText;
+        try
+        {
+            ocrText = await _tesseractOcrService.ExtractTextFromImageAsync(imageBytes);
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure($"Error al procesar la imagen mediante OCR: {ex.Message}");
+        }
+
+        if (string.IsNullOrWhiteSpace(ocrText))
+        {
+            return Result.Failure("No se pudo extraer ningún texto de la imagen provista.");
+        }
+
+        string cleanOcrText = NormalizeText(ocrText);
+        string cleanDoc = NormalizeText(citizen.IdentityDocumentNumber);
+        string cleanFirstName = NormalizeText(citizen.FirstName);
+        string cleanLastName = NormalizeText(citizen.LastName);
+
+        bool docMatched = cleanOcrText.Contains(cleanDoc);
+        bool firstNameMatched = cleanOcrText.Contains(cleanFirstName);
+        bool lastNameMatched = cleanOcrText.Contains(cleanLastName);
+
+        if (docMatched && firstNameMatched && lastNameMatched)
+        {
+            var participations = await _electionParticipationRepository.GetAllAsync();
+            var participation = participations.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+            if (participation == null)
+            {
+                return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+            }
+
+            participation.OcrValidated = true;
+            await _electionParticipationRepository.UpdateAsync(participation.Id, participation);
+            await _unitOfWork.SaveChangesAsync();
+
+            return Result.Success();
+        }
+
+        double docSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanDoc);
+        double firstNameSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanFirstName);
+        double lastNameSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanLastName);
+
+        double overallSimilarity = (docSimilarity + firstNameSimilarity + lastNameSimilarity) / 3.0;
+
+        if (overallSimilarity < 80.0)
+        {
+            return Result.Failure($"La identidad no coincide con los datos del padrón electoral (Similitud: {overallSimilarity:F1}%). Se requiere un mínimo de 80%.");
+        }
+
+        var allParts = await _electionParticipationRepository.GetAllAsync();
+        var part = allParts.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+        if (part == null)
+        {
+            return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+        }
+
+        part.OcrValidated = true;
+        await _electionParticipationRepository.UpdateAsync(part.Id, part);
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
+
+    private static string NormalizeText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        
+        var normalized = text.ToLowerInvariant();
+        normalized = normalized.Replace("á", "a").Replace("é", "e").Replace("í", "i").Replace("ó", "o").Replace("ú", "u").Replace("ñ", "n");
+        
+        var chars = normalized.Where(c => char.IsLetterOrDigit(c) || char.IsWhiteSpace(c)).ToArray();
+        return new string(chars).Trim();
+    }
+
+    private static double GetBestSubstringSimilarity(string text, string search)
+    {
+        if (string.IsNullOrEmpty(search)) return 100.0;
+        if (string.IsNullOrEmpty(text)) return 0.0;
+
+        if (text.Contains(search)) return 100.0;
+
+        double bestSim = 0.0;
+        int len = search.Length;
+
+        for (int i = 0; i <= text.Length - len; i++)
+        {
+            var sub = text.Substring(i, len);
+            double sim = GetSimilarityPercentage(sub, search);
+            if (sim > bestSim)
+            {
+                bestSim = sim;
+            }
+        }
+
+        return bestSim;
+    }
+
+    private static int GetLevenshteinDistance(string source, string target)
+    {
+        if (string.IsNullOrEmpty(source)) return string.IsNullOrEmpty(target) ? 0 : target.Length;
+        if (string.IsNullOrEmpty(target)) return source.Length;
+
+        int[,] distance = new int[source.Length + 1, target.Length + 1];
+
+        for (int i = 0; i <= source.Length; i++) distance[i, 0] = i;
+        for (int j = 0; j <= target.Length; j++) distance[0, j] = j;
+
+        for (int i = 1; i <= source.Length; i++)
+        {
+            for (int j = 1; j <= target.Length; j++)
+            {
+                int cost = (target[j - 1] == source[i - 1]) ? 0 : 1;
+                distance[i, j] = Math.Min(
+                    Math.Min(distance[i - 1, j] + 1, distance[i, j - 1] + 1),
+                    distance[i - 1, j - 1] + cost);
+            }
+        }
+
+        return distance[source.Length, target.Length];
+    }
+
+    private static double GetSimilarityPercentage(string s1, string s2)
+    {
+        if (string.IsNullOrEmpty(s1) && string.IsNullOrEmpty(s2)) return 100.0;
+        if (string.IsNullOrEmpty(s1) || string.IsNullOrEmpty(s2)) return 0.0;
+
+        s1 = s1.ToLowerInvariant().Trim();
+        s2 = s2.ToLowerInvariant().Trim();
+
+        int distance = GetLevenshteinDistance(s1, s2);
+        int maxLength = Math.Max(s1.Length, s2.Length);
+
+        return (1.0 - (double)distance / maxLength) * 100.0;
     }
 }
