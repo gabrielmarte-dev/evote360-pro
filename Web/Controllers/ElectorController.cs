@@ -329,4 +329,69 @@ public class ElectorController : Controller
 
         return Content("Próximamente: Registro formal del voto, finalización de participación y envío de correo de resumen (T24 y T25)");
     }
+
+    [HttpGet]
+    public async Task<IActionResult> SelectCandidate(int officeId)
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        var otpValidated = HttpContext.Session.GetString("OtpValidated");
+
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, officeId);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(ElectiveOffices));
+        }
+
+        ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
+        return View(result.Value);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SelectCandidate(SelectCandidateViewModel model)
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        var otpValidated = HttpContext.Session.GetString("OtpValidated");
+
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!ModelState.IsValid)
+        {
+            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, model.OfficeId);
+            if (detailsResult.IsFailure)
+            {
+                TempData["ErrorMessage"] = detailsResult.Error;
+                return RedirectToAction(nameof(ElectiveOffices));
+            }
+            ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
+            return View(detailsResult.Value);
+        }
+
+        var result = await _electorService.SaveVoteAsync(electorId.Value, model.OfficeId, model.SelectedAssignmentId);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(string.Empty, result.Error);
+            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, model.OfficeId);
+            if (detailsResult.IsFailure)
+            {
+                TempData["ErrorMessage"] = detailsResult.Error;
+                return RedirectToAction(nameof(ElectiveOffices));
+            }
+            ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
+            return View(detailsResult.Value);
+        }
+
+        return RedirectToAction(nameof(ElectiveOffices));
+    }
 }
