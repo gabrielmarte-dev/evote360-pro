@@ -296,38 +296,40 @@ public class ElectorController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _electorService.GetAvailableOfficesAsync(electorId.Value);
+        var result = await _electorService.FinalizeVotingAsync(electorId.Value);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
             return RedirectToAction(nameof(ElectiveOffices));
         }
 
-        var unvotedOffices = result.Value.Where(o => !o.IsVoted).ToList();
-        if (unvotedOffices.Any())
-        {
-            var listText = string.Join(", ", unvotedOffices.Select(o => o.Name));
-            TempData["ErrorMessage"] = $"Debe completar su selección para los siguientes puestos electivos: {listText}.";
-            return RedirectToAction(nameof(ElectiveOffices));
-        }
+        // Recuperar el nombre del elector para mostrar en la pantalla de éxito
+        var electorName = HttpContext.Session.GetString("ElectorName");
+        TempData["SuccessElectorName"] = electorName;
 
-        // Si pasa todas las validaciones de completitud, redirigimos a un placeholder de finalización
-        return RedirectToAction(nameof(FinalizeVotingPlaceholder));
+        // Limpiar todas las variables de sesión del elector para evitar reingresos
+        HttpContext.Session.Remove("ElectorId");
+        HttpContext.Session.Remove("OcrValidated");
+        HttpContext.Session.Remove("OtpValidated");
+        HttpContext.Session.Remove("ElectorName");
+        HttpContext.Session.Remove("ElectorEmail");
+        HttpContext.Session.Remove("ElectorDocument");
+        HttpContext.Session.Clear();
+
+        return RedirectToAction(nameof(VotingSuccess));
     }
 
     [HttpGet]
-    public IActionResult FinalizeVotingPlaceholder()
+    public IActionResult VotingSuccess()
     {
-        var electorId = HttpContext.Session.GetInt32("ElectorId");
-        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
-        var otpValidated = HttpContext.Session.GetString("OtpValidated");
-
-        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        var successElectorName = TempData["SuccessElectorName"] as string;
+        if (string.IsNullOrEmpty(successElectorName))
         {
             return RedirectToAction(nameof(Index));
         }
-
-        return Content("Próximamente: Registro formal del voto, finalización de participación y envío de correo de resumen (T24 y T25)");
+        
+        ViewBag.ElectorName = successElectorName;
+        return View();
     }
 
     [HttpGet]
