@@ -176,7 +176,7 @@ public class UsersController : Controller
 
         var assignedPartyIds = users
             .Where(u => u.Role == Domain.Enums.UserRole.Leader && u.PoliticalPartyId.HasValue && u.Id != editingUserId)
-            .Select(u => u.PoliticalPartyId.Value)
+            .Select(u => u.PoliticalPartyId!.Value)
             .ToHashSet();
 
         var availableParties = parties
