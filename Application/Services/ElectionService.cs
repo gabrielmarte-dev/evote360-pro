@@ -152,4 +152,26 @@ public class ElectionService : IElectionService
 
         return Result.Success();
     }
+
+    public async Task<Result> FinalizeElectionAsync(int id)
+    {
+        var election = await _electionRepository.GetByIdAsync(id);
+        if (election == null)
+        {
+            return Result.Failure("El proceso electoral no existe.");
+        }
+
+        if (election.Status != ElectionStatus.Active)
+        {
+            return Result.Failure("Solo se pueden finalizar elecciones que se encuentren en estado Activa.");
+        }
+
+        election.Status = ElectionStatus.Finished;
+        election.FinalizedAt = DateTime.UtcNow;
+
+        await _electionRepository.UpdateAsync(id, election);
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
 }
