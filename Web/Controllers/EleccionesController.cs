@@ -69,4 +69,20 @@ public class EleccionesController : Controller
         TempData["SuccessMessage"] = "Elección creada correctamente.";
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
+    {
+        var result = await _electionService.ActivateElectionAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Elección activada correctamente e inicio del proceso electoral.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
 }
