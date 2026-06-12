@@ -120,6 +120,23 @@ public class UserService : IUserService
             return Result<UserDto>.Failure("El nombre de usuario ya está registrado.");
         }
 
+        int? politicalPartyId = dto.Role == UserRole.Admin ? null : dto.PoliticalPartyId;
+
+        if (dto.Role == UserRole.Leader)
+        {
+            if (!politicalPartyId.HasValue)
+            {
+                return Result<UserDto>.Failure("Debe seleccionar un partido político para el dirigente.");
+            }
+
+            var users = await _userRepository.GetAllAsync();
+            bool partyAlreadyAssigned = users.Any(u => u.Role == UserRole.Leader && u.PoliticalPartyId == politicalPartyId);
+            if (partyAlreadyAssigned)
+            {
+                return Result<UserDto>.Failure("El partido político ya tiene un dirigente asignado.");
+            }
+        }
+
         // Cifrado de la contraseña
         string passwordHash = _passwordHasher.HashPassword(dto.Password);
 
@@ -131,7 +148,7 @@ public class UserService : IUserService
             Username = dto.Username.Trim(),
             PasswordHash = passwordHash,
             Role = dto.Role,
-            PoliticalPartyId = dto.PoliticalPartyId,
+            PoliticalPartyId = politicalPartyId,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -179,6 +196,23 @@ public class UserService : IUserService
             }
         }
 
+        int? politicalPartyId = dto.Role == UserRole.Admin ? null : dto.PoliticalPartyId;
+
+        if (dto.Role == UserRole.Leader)
+        {
+            if (!politicalPartyId.HasValue)
+            {
+                return Result<UserDto>.Failure("Debe seleccionar un partido político para el dirigente.");
+            }
+
+            var users = await _userRepository.GetAllAsync();
+            bool partyAlreadyAssigned = users.Any(u => u.Role == UserRole.Leader && u.PoliticalPartyId == politicalPartyId && u.Id != id);
+            if (partyAlreadyAssigned)
+            {
+                return Result<UserDto>.Failure("El partido político ya tiene un dirigente asignado.");
+            }
+        }
+
         // Cifrado de nueva contraseña si se proporciona
         if (!string.IsNullOrEmpty(dto.Password))
         {
@@ -190,7 +224,7 @@ public class UserService : IUserService
         user.Email = dto.Email.Trim();
         user.Username = dto.Username.Trim();
         user.Role = dto.Role;
-        user.PoliticalPartyId = dto.PoliticalPartyId;
+        user.PoliticalPartyId = politicalPartyId;
         user.IsActive = dto.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
 
