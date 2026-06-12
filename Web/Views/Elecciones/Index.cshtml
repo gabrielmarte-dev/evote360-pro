@@ -120,7 +120,18 @@
                                 @election.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy hh:mm tt")
                             </td>
                             <td class="relative whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm font-medium">
-                                <span class="text-gray-400 text-xs italic">Próximamente acciones</span>
+                                @if (election.Status == ElectionStatus.Pending)
+                                {
+                                    <form asp-action="Activate" asp-route-id="@election.Id" method="post" class="inline">
+                                        <button type="submit" class="inline-flex items-center justify-center rounded bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600 shadow-sm hover:bg-indigo-100 transition-colors">
+                                            Activar
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-gray-400 text-xs italic">Sin acciones</span>
+                                }
                             </td>
                         </tr>
                     }
