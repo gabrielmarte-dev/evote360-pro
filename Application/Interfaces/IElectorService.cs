@@ -1,0 +1,10 @@
+using Application.Common;
+using Application.Dtos.Citizen;
+using System.Threading.Tasks;
+
+namespace Application.Interfaces;
+
+public interface IElectorService
+{
+    Task<Result<CitizenDto>> VerifyElectorDocumentAsync(string identityDocumentNumber);
+}
