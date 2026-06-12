@@ -1,0 +1,376 @@
+using Application.Common;
+using Application.Dtos.Citizen;
+using Application.Interfaces;
+using Domain.Entities;
+using Domain.Enums;
+using Domain.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Application.Services;
+
+public class ElectorService : IElectorService
+{
+    private readonly ICitizenRepository _citizenRepository;
+    private readonly IElectionRepository _electionRepository;
+    private readonly IElectionParticipationRepository _electionParticipationRepository;
+    private readonly ITesseractOcrService _tesseractOcrService;
+    private readonly IVoterVerificationCodeRepository _voterVerificationCodeRepository;
+    private readonly IEmailService _emailService;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public ElectorService(
+        ICitizenRepository citizenRepository,
+        IElectionRepository electionRepository,
+        IElectionParticipationRepository electionParticipationRepository,
+        ITesseractOcrService tesseractOcrService,
+        IVoterVerificationCodeRepository voterVerificationCodeRepository,
+        IEmailService emailService,
+        IPasswordHasher passwordHasher,
+        IUnitOfWork unitOfWork)
+    {
+        _citizenRepository = citizenRepository;
+        _electionRepository = electionRepository;
+        _electionParticipationRepository = electionParticipationRepository;
+        _tesseractOcrService = tesseractOcrService;
+        _voterVerificationCodeRepository = voterVerificationCodeRepository;
+        _emailService = emailService;
+        _passwordHasher = passwordHasher;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<CitizenDto>> VerifyElectorDocumentAsync(string identityDocumentNumber)
+    {
+        // 1. Verificar si existe una elección activa en el sistema
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result<CitizenDto>.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        // 2. Buscar ciudadano
+        var citizen = await _citizenRepository.GetByIdentDocumentAsync(identityDocumentNumber.Trim());
+        if (citizen == null)
+        {
+            return Result<CitizenDto>.Failure("El número de documento ingresado no pertenece a un ciudadano registrado en el padrón.");
+        }
+
+        // 3. Verificar si está activo
+        if (!citizen.IsActive)
+        {
+            return Result<CitizenDto>.Failure("El ciudadano se encuentra inactivo y no puede participar en la votación.");
+        }
+
+        // 4. Verificar si ya votó en la elección activa
+        var participations = await _electionParticipationRepository.GetAllAsync();
+        var participation = participations.FirstOrDefault(p => p.CitizenId == citizen.Id && p.ElectionId == activeElection.Id);
+
+        if (participation != null && participation.VotingCompleted)
+        {
+            return Result<CitizenDto>.Failure("Usted ya ha completado su votación para este proceso electoral.");
+        }
+
+        // 5. Si no existe registro de participación, creamos uno nuevo
+        if (participation == null)
+        {
+            participation = new ElectionParticipation
+            {
+                CitizenId = citizen.Id,
+                ElectionId = activeElection.Id,
+                OcrValidated = false,
+                CodeValidated = false,
+                VotingCompleted = false,
+                SummarySent = false,
+                StartedAt = DateTime.UtcNow
+            };
+            await _electionParticipationRepository.AddAsync(participation);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        var dto = new CitizenDto
+        {
+            Id = citizen.Id,
+            FirstName = citizen.FirstName,
+            LastName = citizen.LastName,
+            Email = citizen.Email,
+            IdentityDocumentNumber = citizen.IdentityDocumentNumber,
+            IsActive = citizen.IsActive,
+            CreatedAt = citizen.CreatedAt,
+            UpdatedAt = citizen.UpdatedAt
+        };
+
+        return Result<CitizenDto>.Success(dto);
+    }
+
+    public async Task<Result> ValidateOcrAsync(int citizenId, byte[] imageBytes)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        var citizen = await _citizenRepository.GetByIdAsync(citizenId);
+        if (citizen == null)
+        {
+            return Result.Failure("El ciudadano no existe.");
+        }
+
+        string ocrText;
+        try
+        {
+            ocrText = await _tesseractOcrService.ExtractTextFromImageAsync(imageBytes);
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure($"Error al procesar la imagen mediante OCR: {ex.Message}");
+        }
+
+        if (string.IsNullOrWhiteSpace(ocrText))
+        {
+            return Result.Failure("No se pudo extraer ningún texto de la imagen provista.");
+        }
+
+        string cleanOcrText = NormalizeText(ocrText);
+        string cleanDoc = NormalizeText(citizen.IdentityDocumentNumber);
+        string cleanFirstName = NormalizeText(citizen.FirstName);
+        string cleanLastName = NormalizeText(citizen.LastName);
+
+        bool docMatched = cleanOcrText.Contains(cleanDoc);
+        bool firstNameMatched = cleanOcrText.Contains(cleanFirstName);
+        bool lastNameMatched = cleanOcrText.Contains(cleanLastName);
+
+        if (docMatched && firstNameMatched && lastNameMatched)
+        {
+            var participations = await _electionParticipationRepository.GetAllAsync();
+            var participation = participations.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+            if (participation == null)
+            {
+                return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+            }
+
+            participation.OcrValidated = true;
+            await _electionParticipationRepository.UpdateAsync(participation.Id, participation);
+            await _unitOfWork.SaveChangesAsync();
+
+            return Result.Success();
+        }
+
+        double docSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanDoc);
+        double firstNameSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanFirstName);
+        double lastNameSimilarity = GetBestSubstringSimilarity(cleanOcrText, cleanLastName);
+
+        double overallSimilarity = (docSimilarity + firstNameSimilarity + lastNameSimilarity) / 3.0;
+
+        if (overallSimilarity < 80.0)
+        {
+            return Result.Failure($"La identidad no coincide con los datos del padrón electoral (Similitud: {overallSimilarity:F1}%). Se requiere un mínimo de 80%.");
+        }
+
+        var allParts = await _electionParticipationRepository.GetAllAsync();
+        var part = allParts.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+        if (part == null)
+        {
+            return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+        }
+
+        part.OcrValidated = true;
+        await _electionParticipationRepository.UpdateAsync(part.Id, part);
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
+
+    public async Task<Result> SendOtpAsync(int citizenId)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        var citizen = await _citizenRepository.GetByIdAsync(citizenId);
+        if (citizen == null)
+        {
+            return Result.Failure("El ciudadano no existe.");
+        }
+
+        if (string.IsNullOrWhiteSpace(citizen.Email))
+        {
+            return Result.Failure("Este ciudadano no tiene un correo electrónico registrado. No es posible continuar con la verificación de identidad.");
+        }
+
+        // Generar código numérico de 6 dígitos
+        var random = new Random();
+        var code = random.Next(100000, 999999).ToString();
+
+        // Hashear el código
+        var codeHash = _passwordHasher.HashPassword(code);
+
+        var verificationCode = new VoterVerificationCode
+        {
+            CitizenId = citizen.Id,
+            ElectionId = activeElection.Id,
+            CodeHash = codeHash,
+            GeneratedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(5),
+            IsUsed = false
+        };
+
+        try
+        {
+            await _emailService.SendOtpEmailAsync(new Application.Dtos.Email.OtpEmailDto
+            {
+                Email = citizen.Email,
+                Name = $"{citizen.FirstName} {citizen.LastName}",
+                Code = code
+            });
+        }
+        catch (Exception)
+        {
+            return Result.Failure("No fue posible enviar el código de verificación. Intente nuevamente más tarde.");
+        }
+
+        await _voterVerificationCodeRepository.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
+
+    public async Task<Result> ValidateOtpAsync(int citizenId, string code)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return Result.Failure("Debe ingresar el código de verificación enviado a su correo electrónico.");
+        }
+
+        // Obtener el último código generado para el ciudadano y la elección activa
+        var codes = await _voterVerificationCodeRepository.GetAllAsync();
+        var latestCode = codes
+            .Where(vvc => vvc.CitizenId == citizenId && vvc.ElectionId == activeElection.Id)
+            .OrderByDescending(vvc => vvc.GeneratedAt)
+            .FirstOrDefault();
+
+        if (latestCode == null)
+        {
+            return Result.Failure("El código de verificación ingresado no es válido.");
+        }
+
+        if (latestCode.IsUsed)
+        {
+            return Result.Failure("Este código de verificación ya fue utilizado.");
+        }
+
+        if (latestCode.ExpiresAt <= DateTime.UtcNow)
+        {
+            return Result.Failure("El código de verificación ha expirado. Solicite un nuevo código para continuar.");
+        }
+
+        // Verificar el código
+        if (!_passwordHasher.VerifyPassword(code, latestCode.CodeHash!))
+        {
+            return Result.Failure("El código de verificación ingresado no es válido.");
+        }
+
+        // Marcar como usado
+        latestCode.IsUsed = true;
+        latestCode.UsedAt = DateTime.UtcNow;
+        await _voterVerificationCodeRepository.UpdateAsync(latestCode.Id, latestCode);
+
+        // Actualizar la participación
+        var participations = await _electionParticipationRepository.GetAllAsync();
+        var participation = participations.FirstOrDefault(p => p.CitizenId == citizenId && p.ElectionId == activeElection.Id);
+        if (participation == null)
+        {
+            return Result.Failure("No se encontró registro de participación iniciado para este ciudadano.");
+        }
+
+        participation.CodeValidated = true;
+        await _electionParticipationRepository.UpdateAsync(participation.Id, participation);
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
+
+    private static string NormalizeText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        
+        var normalized = text.ToLowerInvariant();
+        normalized = normalized.Replace("á", "a").Replace("é", "e").Replace("í", "i").Replace("ó", "o").Replace("ú", "u").Replace("ñ", "n");
+        
+        var chars = normalized.Where(c => char.IsLetterOrDigit(c) || char.IsWhiteSpace(c)).ToArray();
+        return new string(chars).Trim();
+    }
+
+    private static double GetBestSubstringSimilarity(string text, string search)
+    {
+        if (string.IsNullOrEmpty(search)) return 100.0;
+        if (string.IsNullOrEmpty(text)) return 0.0;
+
+        if (text.Contains(search)) return 100.0;
+
+        double bestSim = 0.0;
+        int len = search.Length;
+
+        for (int i = 0; i <= text.Length - len; i++)
+        {
+            var sub = text.Substring(i, len);
+            double sim = GetSimilarityPercentage(sub, search);
+            if (sim > bestSim)
+            {
+                bestSim = sim;
+            }
+        }
+
+        return bestSim;
+    }
+
+    private static int GetLevenshteinDistance(string source, string target)
+    {
+        if (string.IsNullOrEmpty(source)) return string.IsNullOrEmpty(target) ? 0 : target.Length;
+        if (string.IsNullOrEmpty(target)) return source.Length;
+
+        int[,] distance = new int[source.Length + 1, target.Length + 1];
+
+        for (int i = 0; i <= source.Length; i++) distance[i, 0] = i;
+        for (int j = 0; j <= target.Length; j++) distance[0, j] = j;
+
+        for (int i = 1; i <= source.Length; i++)
+        {
+            for (int j = 1; j <= target.Length; j++)
+            {
+                int cost = (target[j - 1] == source[i - 1]) ? 0 : 1;
+                distance[i, j] = Math.Min(
+                    Math.Min(distance[i - 1, j] + 1, distance[i, j - 1] + 1),
+                    distance[i - 1, j - 1] + cost);
+            }
+        }
+
+        return distance[source.Length, target.Length];
+    }
+
+    private static double GetSimilarityPercentage(string s1, string s2)
+    {
+        if (string.IsNullOrEmpty(s1) && string.IsNullOrEmpty(s2)) return 100.0;
+        if (string.IsNullOrEmpty(s1) || string.IsNullOrEmpty(s2)) return 0.0;
+
+        s1 = s1.ToLowerInvariant().Trim();
+        s2 = s2.ToLowerInvariant().Trim();
+
+        int distance = GetLevenshteinDistance(s1, s2);
+        int maxLength = Math.Max(s1.Length, s2.Length);
+
+        return (1.0 - (double)distance / maxLength) * 100.0;
+    }
+}
