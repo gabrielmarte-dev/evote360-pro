@@ -9,4 +9,5 @@ public interface IElectionService
 {
     Task<IReadOnlyList<ElectionDto>> GetAllElectionsAsync();
     Task<Result<ElectionDto>> CreateElectionAsync(CreateElectionDto dto);
+    Task<Result> ActivateElectionAsync(int id);
 }
