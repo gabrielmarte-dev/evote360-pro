@@ -10,17 +10,20 @@ public class ElectiveOfficeService : IElectiveOfficeService
     private readonly IElectiveOfficeRepository _electiveOfficeRepository;
     private readonly ICandidateOfficeAssignmentRepository _candidateOfficeAssignmentRepository;
     private readonly IVoteRepository _voteRepository;
+    private readonly IElectionRepository _electionRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public ElectiveOfficeService(
         IElectiveOfficeRepository electiveOfficeRepository,
         ICandidateOfficeAssignmentRepository candidateOfficeAssignmentRepository,
         IVoteRepository voteRepository,
+        IElectionRepository electionRepository,
         IUnitOfWork unitOfWork)
     {
         _electiveOfficeRepository = electiveOfficeRepository;
         _candidateOfficeAssignmentRepository = candidateOfficeAssignmentRepository;
         _voteRepository = voteRepository;
+        _electionRepository = electionRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -102,10 +105,16 @@ public class ElectiveOfficeService : IElectiveOfficeService
             return Result<ElectiveOfficeDto>.Failure("El puesto electivo no existe.");
         }
 
-        // Validar si el nombre está cambiando y si el puesto ya registra votos
+        // Validar si el nombre está cambiando y si el puesto ya registra votos o hay una elección activa
         bool nameChanging = !office.Name.Equals(dto.Name.Trim(), StringComparison.OrdinalIgnoreCase);
         if (nameChanging)
         {
+            var activeElection = await _electionRepository.GetActiveElectionAsync();
+            if (activeElection != null)
+            {
+                return Result<ElectiveOfficeDto>.Failure("No se puede modificar el nombre de este puesto electivo porque ya fue utilizado en una elección o hay una elección activa.");
+            }
+
             var votes = await _voteRepository.GetAllAsync();
             bool hasVotes = votes.Any(v => v.ElectiveOfficeId == id);
             if (hasVotes)
