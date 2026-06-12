@@ -11,10 +11,12 @@ namespace Web.Controllers;
 public class UsersController : Controller
 {
     private readonly IUserService _userService;
+    private readonly IPoliticalPartyService _politicalPartyService;
 
-    public UsersController(IUserService userService)
+    public UsersController(IUserService userService, IPoliticalPartyService politicalPartyService)
     {
         _userService = userService;
+        _politicalPartyService = politicalPartyService;
     }
 
     [HttpGet]
@@ -37,8 +39,9 @@ public class UsersController : Controller
     }
 
     [HttpGet]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        await PopulateAvailablePartiesAsync();
         return View(new CreateUserViewModel());
     }
 
@@ -48,6 +51,7 @@ public class UsersController : Controller
     {
         if (!ModelState.IsValid)
         {
+            await PopulateAvailablePartiesAsync();
             return View(model);
         }
 
@@ -65,6 +69,7 @@ public class UsersController : Controller
         var result = await _userService.CreateUserAsync(dto);
         if (result.IsFailure)
         {
+            await PopulateAvailablePartiesAsync();
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
         }
@@ -95,6 +100,7 @@ public class UsersController : Controller
             IsActive = dto.IsActive
         };
 
+        await PopulateAvailablePartiesAsync(id);
         return View(model);
     }
 
@@ -109,6 +115,7 @@ public class UsersController : Controller
 
         if (!ModelState.IsValid)
         {
+            await PopulateAvailablePartiesAsync(id);
             return View(model);
         }
 
@@ -129,6 +136,7 @@ public class UsersController : Controller
         var result = await _userService.UpdateUserAsync(id, dto, activeUserId);
         if (result.IsFailure)
         {
+            await PopulateAvailablePartiesAsync(id);
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
         }
@@ -159,5 +167,22 @@ public class UsersController : Controller
     {
         var claim = User.FindFirst(ClaimTypes.NameIdentifier);
         return claim != null && int.TryParse(claim.Value, out var id) ? id : 0;
+    }
+
+    private async Task PopulateAvailablePartiesAsync(int? editingUserId = null)
+    {
+        var users = await _userService.GetAllUsersAsync();
+        var parties = await _politicalPartyService.GetAllPartiesAsync();
+
+        var assignedPartyIds = users
+            .Where(u => u.Role == Domain.Enums.UserRole.Leader && u.PoliticalPartyId.HasValue && u.Id != editingUserId)
+            .Select(u => u.PoliticalPartyId.Value)
+            .ToHashSet();
+
+        var availableParties = parties
+            .Where(p => p.IsActive && !assignedPartyIds.Contains(p.Id))
+            .ToList();
+
+        ViewBag.AvailableParties = availableParties;
     }
 }
