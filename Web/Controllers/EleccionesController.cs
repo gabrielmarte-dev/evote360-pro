@@ -101,4 +101,17 @@ public class EleccionesController : Controller
         }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet]
+    public async Task<IActionResult> Results(int id)
+    {
+        var result = await _electionService.GetElectionResultsAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        return View(result.Value);
+    }
 }
