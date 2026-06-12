@@ -8,4 +8,6 @@ public interface IElectorService
 {
     Task<Result<CitizenDto>> VerifyElectorDocumentAsync(string identityDocumentNumber);
     Task<Result> ValidateOcrAsync(int citizenId, byte[] imageBytes);
+    Task<Result> SendOtpAsync(int citizenId);
+    Task<Result> ValidateOtpAsync(int citizenId, string code);
 }
