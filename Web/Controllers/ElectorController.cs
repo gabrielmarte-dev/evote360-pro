@@ -146,6 +146,14 @@ public class ElectorController : Controller
             return View();
         }
 
+        // Enviar OTP una vez que la validación OCR fue exitosa
+        var otpResult = await _electorService.SendOtpAsync(electorId.Value);
+        if (otpResult.IsFailure)
+        {
+            ModelState.AddModelError(string.Empty, otpResult.Error);
+            return View();
+        }
+
         HttpContext.Session.SetString("OcrValidated", "true");
 
         return RedirectToAction("VerifyOtp");
@@ -160,6 +168,110 @@ public class ElectorController : Controller
         {
             return RedirectToAction(nameof(Index));
         }
-        return Content("Próximamente: Envío y verificación de código OTP por email (T21)");
+
+        var email = HttpContext.Session.GetString("ElectorEmail");
+        var maskedEmail = "";
+        if (!string.IsNullOrEmpty(email) && email.Contains('@'))
+        {
+            var parts = email.Split('@');
+            var local = parts[0];
+            var domain = parts[1];
+            if (local.Length <= 2)
+            {
+                maskedEmail = $"{local[0]}*@{domain}";
+            }
+            else
+            {
+                maskedEmail = $"{local[0]}{new string('*', local.Length - 2)}{local[^1]}@{domain}";
+            }
+        }
+        ViewBag.MaskedEmail = maskedEmail;
+
+        return View(new VerifyOtpViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyOtp(VerifyOtpViewModel model)
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        if (!electorId.HasValue || ocrValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var email = HttpContext.Session.GetString("ElectorEmail");
+        var maskedEmail = "";
+        if (!string.IsNullOrEmpty(email) && email.Contains('@'))
+        {
+            var parts = email.Split('@');
+            var local = parts[0];
+            var domain = parts[1];
+            if (local.Length <= 2)
+            {
+                maskedEmail = $"{local[0]}*@{domain}";
+            }
+            else
+            {
+                maskedEmail = $"{local[0]}{new string('*', local.Length - 2)}{local[^1]}@{domain}";
+            }
+        }
+        ViewBag.MaskedEmail = maskedEmail;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var result = await _electorService.ValidateOtpAsync(electorId.Value, model.Code);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(string.Empty, result.Error);
+            return View(model);
+        }
+
+        HttpContext.Session.SetString("OtpValidated", "true");
+
+        return RedirectToAction(nameof(ElectiveOffices));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendOtp()
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        if (!electorId.HasValue || ocrValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _electorService.SendOtpAsync(electorId.Value);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Se ha enviado un nuevo código de verificación a su correo electrónico.";
+        }
+
+        return RedirectToAction(nameof(VerifyOtp));
+    }
+
+    [HttpGet]
+    public IActionResult ElectiveOffices()
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        var otpValidated = HttpContext.Session.GetString("OtpValidated");
+
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        return Content("Próximamente: Pantalla de puestos electivos disponibles (T22)");
     }
 }
