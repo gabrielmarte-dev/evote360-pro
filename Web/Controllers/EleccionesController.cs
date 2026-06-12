@@ -85,4 +85,20 @@ public class EleccionesController : Controller
         }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Finalize(int id)
+    {
+        var result = await _electionService.FinalizeElectionAsync(id);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Elección finalizada correctamente. El proceso de votación ha sido cerrado.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
 }
