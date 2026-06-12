@@ -14,5 +14,7 @@ public static class ApplicationDependencies
         services.AddScoped<IPoliticalPartyService, PoliticalPartyService>();
         services.AddScoped<ICandidateService, CandidateService>();
         services.AddScoped<IPoliticalAllianceService, PoliticalAllianceService>();
+        services.AddScoped<ICandidateOfficeAssignmentService, CandidateOfficeAssignmentService>();
+        services.AddScoped<IElectionService, ElectionService>();
     }
 }

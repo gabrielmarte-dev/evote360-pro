@@ -1,0 +1,52 @@
+@model CreateElectionViewModel
+
+@{
+    ViewData["Title"] = "Crear Nuevo Proceso Electoral";
+}
+
+<div class="max-w-2xl mx-auto animate-fade-in">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Crear Elección</h1>
+        <p class="mt-2 text-sm text-gray-600">Configure y registre un nuevo proceso electoral en estado Pendiente. Se validarán las precondiciones del sistema antes de procesar.</p>
+    </div>
+
+    <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg border border-gray-100 p-6 sm:p-8">
+        <form asp-action="Create" method="post" class="space-y-6">
+            @Html.AntiForgeryToken()
+            
+            <div asp-validation-summary="ModelOnly" class="rounded-md bg-red-50 p-4 border border-red-200 text-sm text-red-800"></div>
+
+            <div>
+                <label asp-for="Name" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                <input asp-for="Name" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5 px-3 bg-white border" placeholder="Ej. Elecciones Presidenciales 2026" />
+                <span asp-validation-for="Name" class="text-sm text-red-600 mt-1 block"></span>
+            </div>
+
+            <div>
+                <label asp-for="ElectionDate" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                <input asp-for="ElectionDate" type="date" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5 px-3 bg-white border" />
+                <span asp-validation-for="ElectionDate" class="text-sm text-red-600 mt-1 block"></span>
+            </div>
+
+            <div>
+                <label asp-for="Description" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                <textarea asp-for="Description" rows="3" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5 px-3 bg-white border" placeholder="Detalle adicional sobre el proceso electoral (opcional)..."></textarea>
+                <span asp-validation-for="Description" class="text-sm text-red-600 mt-1 block"></span>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-x-3 border-t border-gray-100 pt-6">
+                <a asp-action="Index" class="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                    Cancelar
+                </a>
+                <button type="submit" class="rounded-md bg-indigo-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors">
+                    Crear Elección
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+}
