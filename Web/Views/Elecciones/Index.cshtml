@@ -136,6 +136,12 @@
                                         </button>
                                     </form>
                                 }
+                                else if (election.Status == ElectionStatus.Finished)
+                                {
+                                    <a asp-action="Results" asp-route-id="@election.Id" class="inline-flex items-center justify-center rounded bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600 shadow-sm hover:bg-blue-100 transition-colors">
+                                        Resultados
+                                    </a>
+                                }
                                 else
                                 {
                                     <span class="text-gray-400 text-xs italic">Sin acciones</span>
