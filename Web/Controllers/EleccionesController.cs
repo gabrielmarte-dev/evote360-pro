@@ -1,0 +1,72 @@
+using Application.Dtos.Election;
+using Application.Interfaces;
+using Application.ViewModels.Elecciones;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Web.Controllers;
+
+[Authorize(Roles = "Admin")]
+public class EleccionesController : Controller
+{
+    private readonly IElectionService _electionService;
+
+    public EleccionesController(IElectionService electionService)
+    {
+        _electionService = electionService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        var dtos = await _electionService.GetAllElectionsAsync();
+        var viewModels = dtos.Select(d => new ElectionViewModel
+        {
+            Id = d.Id,
+            Name = d.Name,
+            ElectionDate = d.ElectionDate,
+            Status = d.Status,
+            Description = d.Description,
+            CreatedAt = d.CreatedAt,
+            ActivatedAt = d.ActivatedAt,
+            FinalizedAt = d.FinalizedAt
+        }).ToList();
+
+        return View(viewModels);
+    }
+
+    [HttpGet]
+    public IActionResult Create()
+    {
+        return View(new CreateElectionViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CreateElectionViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var dto = new CreateElectionDto
+        {
+            Name = model.Name,
+            ElectionDate = model.ElectionDate,
+            Description = model.Description
+        };
+
+        var result = await _electionService.CreateElectionAsync(dto);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(string.Empty, result.Error);
+            return View(model);
+        }
+
+        TempData["SuccessMessage"] = "Elección creada correctamente.";
+        return RedirectToAction(nameof(Index));
+    }
+}
