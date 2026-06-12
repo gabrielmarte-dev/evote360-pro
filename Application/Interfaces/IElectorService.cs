@@ -13,4 +13,6 @@ public interface IElectorService
     Task<Result> SendOtpAsync(int citizenId);
     Task<Result> ValidateOtpAsync(int citizenId, string code);
     Task<Result<List<ElectorOfficeDto>>> GetAvailableOfficesAsync(int citizenId);
+    Task<Result<ElectorOfficeDetailsDto>> GetOfficeDetailsForVotingAsync(int citizenId, int officeId);
+    Task<Result> SaveVoteAsync(int citizenId, int officeId, int? selectedAssignmentId);
 }
