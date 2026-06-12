@@ -106,6 +106,60 @@ public class ElectorController : Controller
         {
             return RedirectToAction(nameof(Index));
         }
-        return Content("Próximamente: Validación de identidad por foto OCR (T20)");
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ValidateIdentity(IFormFile documentImage)
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        if (!electorId.HasValue)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (documentImage == null || documentImage.Length == 0)
+        {
+            ModelState.AddModelError(string.Empty, "Debe seleccionar la imagen física de su cédula.");
+            return View();
+        }
+
+        var allowedTypes = new[] { "image/jpeg", "image/png", "image/jpg" };
+        if (!allowedTypes.Contains(documentImage.ContentType.ToLower()))
+        {
+            ModelState.AddModelError(string.Empty, "Solo se admiten archivos de tipo imagen (.png, .jpg, .jpeg).");
+            return View();
+        }
+
+        byte[] imageBytes;
+        using (var memoryStream = new System.IO.MemoryStream())
+        {
+            await documentImage.CopyToAsync(memoryStream);
+            imageBytes = memoryStream.ToArray();
+        }
+
+        var result = await _electorService.ValidateOcrAsync(electorId.Value, imageBytes);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(string.Empty, result.Error);
+            return View();
+        }
+
+        HttpContext.Session.SetString("OcrValidated", "true");
+
+        return RedirectToAction("VerifyOtp");
+    }
+
+    [HttpGet]
+    public IActionResult VerifyOtp()
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        if (!electorId.HasValue || ocrValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+        return Content("Próximamente: Envío y verificación de código OTP por email (T21)");
     }
 }
