@@ -77,12 +77,29 @@
                 <div>
                     <label asp-for="Role" class="block text-sm font-medium leading-6 text-gray-900"></label>
                     <div class="mt-2">
-                        <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6">
+                        <select asp-for="Role" id="Role" asp-items="Html.GetEnumSelectList<UserRole>()" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6">
                             <option value="">Seleccione un rol...</option>
                         </select>
                     </div>
                     <span asp-validation-for="Role" class="text-red-600 text-xs mt-1 block"></span>
                 </div>
+            </div>
+
+            <div id="party-container" class="hidden">
+                <label asp-for="PoliticalPartyId" class="block text-sm font-medium leading-6 text-gray-900"></label>
+                <div class="mt-2">
+                    <select asp-for="PoliticalPartyId" id="PoliticalPartyId" class="block w-full rounded-md border-0 py-1.5 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6">
+                        <option value="">Seleccione un partido...</option>
+                        @if (ViewBag.AvailableParties != null)
+                        {
+                            @foreach (var party in ViewBag.AvailableParties)
+                            {
+                                <option value="@party.Id">@party.Name (@party.Acronym)</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <span asp-validation-for="PoliticalPartyId" class="text-red-600 text-xs mt-1 block"></span>
             </div>
 
             <div class="flex items-center justify-end gap-x-4 pt-4 border-t border-gray-200">
@@ -97,4 +114,25 @@
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var roleSelect = document.getElementById("Role");
+            var partyContainer = document.getElementById("party-container");
+            var partySelect = document.getElementById("PoliticalPartyId");
+
+            function togglePartySelection() {
+                if (roleSelect.value === "1") { // Leader (Dirigente)
+                    partyContainer.classList.remove("hidden");
+                    partySelect.setAttribute("required", "required");
+                } else {
+                    partyContainer.classList.add("hidden");
+                    partySelect.removeAttribute("required");
+                    partySelect.value = "";
+                }
+            }
+
+            roleSelect.addEventListener("change", togglePartySelection);
+            togglePartySelection(); // Run on page load
+        });
+    </script>
 }
