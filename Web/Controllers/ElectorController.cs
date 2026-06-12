@@ -261,7 +261,7 @@ public class ElectorController : Controller
     }
 
     [HttpGet]
-    public IActionResult ElectiveOffices()
+    public async Task<IActionResult> ElectiveOffices()
     {
         var electorId = HttpContext.Session.GetInt32("ElectorId");
         var ocrValidated = HttpContext.Session.GetString("OcrValidated");
@@ -272,6 +272,61 @@ public class ElectorController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        return Content("Próximamente: Pantalla de puestos electivos disponibles (T22)");
+        var result = await _electorService.GetAvailableOfficesAsync(electorId.Value);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
+        return View(result.Value);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FinalizeVoting()
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        var otpValidated = HttpContext.Session.GetString("OtpValidated");
+
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _electorService.GetAvailableOfficesAsync(electorId.Value);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(ElectiveOffices));
+        }
+
+        var unvotedOffices = result.Value.Where(o => !o.IsVoted).ToList();
+        if (unvotedOffices.Any())
+        {
+            var listText = string.Join(", ", unvotedOffices.Select(o => o.Name));
+            TempData["ErrorMessage"] = $"Debe completar su selección para los siguientes puestos electivos: {listText}.";
+            return RedirectToAction(nameof(ElectiveOffices));
+        }
+
+        // Si pasa todas las validaciones de completitud, redirigimos a un placeholder de finalización
+        return RedirectToAction(nameof(FinalizeVotingPlaceholder));
+    }
+
+    [HttpGet]
+    public IActionResult FinalizeVotingPlaceholder()
+    {
+        var electorId = HttpContext.Session.GetInt32("ElectorId");
+        var ocrValidated = HttpContext.Session.GetString("OcrValidated");
+        var otpValidated = HttpContext.Session.GetString("OtpValidated");
+
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        return Content("Próximamente: Registro formal del voto, finalización de participación y envío de correo de resumen (T24 y T25)");
     }
 }
