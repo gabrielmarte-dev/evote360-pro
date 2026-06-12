@@ -1,5 +1,6 @@
 using Application.Common;
 using Application.Dtos.Citizen;
+using Application.Dtos.Elector;
 using Application.Interfaces;
 using Domain.Entities;
 using Domain.Enums;
@@ -7,6 +8,8 @@ using Domain.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace Application.Services;
@@ -20,6 +23,12 @@ public class ElectorService : IElectorService
     private readonly IVoterVerificationCodeRepository _voterVerificationCodeRepository;
     private readonly IEmailService _emailService;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IElectiveOfficeRepository _electiveOfficeRepository;
+    private readonly IAnonymousBallotRepository _anonymousBallotRepository;
+    private readonly IVoteRepository _voteRepository;
+    private readonly ICandidateOfficeAssignmentRepository _candidateOfficeAssignmentRepository;
+    private readonly ICandidateRepository _candidateRepository;
+    private readonly IPoliticalPartyRepository _politicalPartyRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public ElectorService(
@@ -30,6 +39,12 @@ public class ElectorService : IElectorService
         IVoterVerificationCodeRepository voterVerificationCodeRepository,
         IEmailService emailService,
         IPasswordHasher passwordHasher,
+        IElectiveOfficeRepository electiveOfficeRepository,
+        IAnonymousBallotRepository anonymousBallotRepository,
+        IVoteRepository voteRepository,
+        ICandidateOfficeAssignmentRepository candidateOfficeAssignmentRepository,
+        ICandidateRepository candidateRepository,
+        IPoliticalPartyRepository politicalPartyRepository,
         IUnitOfWork unitOfWork)
     {
         _citizenRepository = citizenRepository;
@@ -39,6 +54,12 @@ public class ElectorService : IElectorService
         _voterVerificationCodeRepository = voterVerificationCodeRepository;
         _emailService = emailService;
         _passwordHasher = passwordHasher;
+        _electiveOfficeRepository = electiveOfficeRepository;
+        _anonymousBallotRepository = anonymousBallotRepository;
+        _voteRepository = voteRepository;
+        _candidateOfficeAssignmentRepository = candidateOfficeAssignmentRepository;
+        _candidateRepository = candidateRepository;
+        _politicalPartyRepository = politicalPartyRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -300,6 +321,94 @@ public class ElectorService : IElectorService
         await _unitOfWork.SaveChangesAsync();
 
         return Result.Success();
+    }
+
+    public async Task<Result<List<ElectorOfficeDto>>> GetAvailableOfficesAsync(int citizenId)
+    {
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection == null)
+        {
+            return Result<List<ElectorOfficeDto>>.Failure("No hay ningún proceso electoral activo en este momento.");
+        }
+
+        // Obtener todos los puestos electivos activos
+        var allOffices = await _electiveOfficeRepository.GetAllAsync();
+        var activeOffices = allOffices.Where(o => o.IsActive).ToList();
+
+        // Obtener todas las asignaciones activas
+        var allAssignments = await _candidateOfficeAssignmentRepository.GetAllAsync();
+        var activeAssignments = allAssignments.Where(a => a.IsActive).ToList();
+
+        // Obtener candidatos y partidos activos para verificar integridad
+        var allCandidates = await _candidateRepository.GetAllAsync();
+        var activeCandidates = allCandidates.Where(c => c.IsActive).ToDictionary(c => c.Id);
+
+        var allParties = await _politicalPartyRepository.GetAllAsync();
+        var activeParties = allParties.Where(p => p.IsActive).ToDictionary(p => p.Id);
+
+        // Generar token hash de la boleta de manera determinística para permitir reanudar
+        var tokenHash = GetAnonymousTokenHash(citizenId, activeElection.Id);
+
+        // Buscar o crear la boleta anónima en estado Pendiente
+        var ballots = await _anonymousBallotRepository.GetAllAsync();
+        var ballot = ballots.FirstOrDefault(b => b.AnonymousTokenHash == tokenHash && b.ElectionId == activeElection.Id);
+
+        if (ballot == null)
+        {
+            ballot = new AnonymousBallot
+            {
+                Id = Guid.NewGuid().ToString(),
+                ElectionId = activeElection.Id,
+                AnonymousTokenHash = tokenHash,
+                Status = BallotStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            };
+            await _anonymousBallotRepository.AddAsync(ballot);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        // Obtener los votos registrados para esta boleta
+        var allVotes = await _voteRepository.GetAllAsync();
+        var ballotVotes = allVotes.Where(v => v.AnonymousBallotId == ballot.Id).ToList();
+
+        var result = new List<ElectorOfficeDto>();
+
+        foreach (var office in activeOffices)
+        {
+            // Filtrar asignaciones activas para el puesto electivo actual donde candidato y partido también estén activos
+            var officeAssignments = activeAssignments
+                .Where(a => a.ElectiveOfficeId == office.Id && 
+                            activeCandidates.ContainsKey(a.CandidateId) && 
+                            activeParties.ContainsKey(a.NominatingPartyId))
+                .ToList();
+
+            var partiesCount = officeAssignments.Select(a => a.NominatingPartyId).Distinct().Count();
+            var candidatesCount = officeAssignments.Select(a => a.CandidateId).Distinct().Count();
+
+            // Verificar si el elector ya votó en este puesto
+            var hasVoted = ballotVotes.Any(v => v.ElectiveOfficeId == office.Id);
+
+            result.Add(new ElectorOfficeDto
+            {
+                Id = office.Id,
+                Name = office.Name,
+                Description = office.Description,
+                PartiesCount = partiesCount,
+                CandidatesCount = candidatesCount,
+                IsVoted = hasVoted
+            });
+        }
+
+        return Result<List<ElectorOfficeDto>>.Success(result);
+    }
+
+    private string GetAnonymousTokenHash(int citizenId, int electionId)
+    {
+        using var sha256 = SHA256.Create();
+        var rawData = $"{citizenId}-{electionId}-eVote360-Secret-Salt-Deterministic-Key";
+        var bytes = Encoding.UTF8.GetBytes(rawData);
+        var hashBytes = sha256.ComputeHash(bytes);
+        return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 
     private static string NormalizeText(string text)
