@@ -124,4 +124,32 @@ public class ElectionService : IElectionService
 
         return Result<ElectionDto>.Success(resultDto);
     }
+
+    public async Task<Result> ActivateElectionAsync(int id)
+    {
+        var election = await _electionRepository.GetByIdAsync(id);
+        if (election == null)
+        {
+            return Result.Failure("El proceso electoral no existe.");
+        }
+
+        if (election.Status != ElectionStatus.Pending)
+        {
+            return Result.Failure("Solo se pueden activar elecciones que se encuentren en estado Pendiente.");
+        }
+
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection != null)
+        {
+            return Result.Failure("No se puede activar la elección porque ya existe otra elección activa en el sistema.");
+        }
+
+        election.Status = ElectionStatus.Active;
+        election.ActivatedAt = DateTime.UtcNow;
+
+        await _electionRepository.UpdateAsync(id, election);
+        await _unitOfWork.SaveChangesAsync();
+
+        return Result.Success();
+    }
 }
