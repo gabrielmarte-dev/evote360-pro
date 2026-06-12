@@ -1,0 +1,124 @@
+@model LeaderDashboardViewModel
+
+@{
+    ViewData["Title"] = "Portal del Dirigente";
+}
+
+<!-- Party Header Banner -->
+<div class="bg-white rounded-lg shadow-sm ring-1 ring-gray-900/5 p-6 mb-8 border border-gray-100 flex flex-col sm:flex-row items-center sm:justify-between gap-4">
+    <div class="flex items-center gap-4 text-center sm:text-left flex-col sm:flex-row">
+        @if (!string.IsNullOrEmpty(Model.PartyLogoUrl))
+        {
+            <img src="@Model.PartyLogoUrl" alt="Logo de @Model.PartyName" class="h-20 w-20 rounded-full object-cover border border-gray-200 shadow-sm" />
+        }
+        else
+        {
+            <div class="h-20 w-20 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-sm uppercase">
+                @(Model.PartyAcronym.Length > 2 ? Model.PartyAcronym.Substring(0, 2) : Model.PartyAcronym)
+            </div>
+        }
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">@Model.PartyName</h1>
+            <p class="text-indigo-600 font-mono font-bold">Siglas: @Model.PartyAcronym</p>
+        </div>
+    </div>
+    <div class="bg-indigo-50 border border-indigo-100 rounded-md px-4 py-2.5 text-center">
+        <span class="text-xs text-indigo-700 font-semibold uppercase tracking-wider block">Rol de Usuario</span>
+        <span class="text-sm text-indigo-900 font-bold">Dirigente Político</span>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <!-- Candidates Card -->
+    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+        <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Candidatos Registrados</span>
+            <span class="block mt-2 text-4xl font-extrabold text-blue-600">@Model.TotalCandidates</span>
+        </div>
+        <div class="bg-blue-50 text-blue-500 rounded-full p-3.5 border border-blue-100">
+            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- Active Alliances Card -->
+    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+        <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Alianzas Aceptadas</span>
+            <span class="block mt-2 text-4xl font-extrabold text-green-600">@Model.ActiveAlliances</span>
+        </div>
+        <div class="bg-green-50 text-green-500 rounded-full p-3.5 border border-green-100">
+            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- Pending Alliances Card -->
+    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+        <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Alianzas Pendientes</span>
+            <span class="block mt-2 text-4xl font-extrabold text-orange-500">@Model.PendingAlliances</span>
+        </div>
+        <div class="bg-orange-50 text-orange-500 rounded-full p-3.5 border border-orange-100">
+            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </div>
+    </div>
+</div>
+
+<!-- Unassigned Offices Section -->
+<div class="bg-white rounded-lg shadow-sm ring-1 ring-gray-900/5 border border-gray-100 overflow-hidden">
+    <div class="px-6 py-5 bg-gray-50 border-b border-gray-200">
+        <h3 class="text-lg font-bold leading-6 text-gray-900">Puestos Electivos Sin Candidatos de su Partido</h3>
+        <p class="mt-1 text-sm text-gray-500">Listado de cargos públicos activos que aún no cuentan con un candidato asignado por su agrupación política.</p>
+    </div>
+
+    <div class="min-w-full divide-y divide-gray-300">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th scope="col" class="py-3.5 pl-6 pr-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Nombre del Cargo</th>
+                        <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Descripción del Cargo</th>
+                        <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 bg-white">
+                    @if (!Model.UnassignedOffices.Any())
+                    {
+                        <tr>
+                            <td colspan="3" class="py-12 text-center text-sm text-gray-500 sm:px-6">
+                                <div class="flex flex-col items-center justify-center space-y-2">
+                                    <svg class="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span class="font-semibold text-gray-800 text-base">¡Todo al día!</span>
+                                    <span class="text-gray-500">Su partido ya tiene candidatos asignados para todos los puestos electivos activos.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var office in Model.UnassignedOffices)
+                        {
+                            <tr class="hover:bg-gray-50 transition-colors">
+                                <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-semibold text-gray-900">@office.Name</td>
+                                <td class="px-3 py-4 text-sm text-gray-600 max-w-md truncate">@office.Description</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-sm">
+                                    <span class="inline-flex items-center rounded-md bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-800 ring-1 ring-inset ring-yellow-600/20">
+                                        Pendiente de Candidato
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

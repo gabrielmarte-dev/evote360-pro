@@ -90,7 +90,7 @@ public class AccountController : Controller
         }
         if (User.IsInRole(UserRole.Leader.ToString()))
         {
-            return RedirectToAction("Index", "Dirigente");
+            return RedirectToAction("Index", "Leaders");
         }
         return RedirectToAction("Index", "Home");
     }
@@ -103,7 +103,7 @@ public class AccountController : Controller
         }
         if (role == UserRole.Leader)
         {
-            return RedirectToAction("Index", "Dirigente");
+            return RedirectToAction("Index", "Leaders");
         }
         return RedirectToAction("Index", "Home");
     }
