@@ -7,4 +7,5 @@ namespace Application.Interfaces;
 public interface IElectorService
 {
     Task<Result<CitizenDto>> VerifyElectorDocumentAsync(string identityDocumentNumber);
+    Task<Result> ValidateOcrAsync(int citizenId, byte[] imageBytes);
 }
