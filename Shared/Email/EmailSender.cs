@@ -1,4 +1,4 @@
-using Application.Interfaces;
+using Application.Interfaces.Communications;
 using Domain.Settings;
 using MailKit.Net.Smtp;
 using MailKit.Security;
