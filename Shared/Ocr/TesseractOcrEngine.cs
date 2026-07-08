@@ -1,4 +1,4 @@
-using Application.Interfaces;
+using Application.Interfaces.Voting.Verification;
 using Domain.Settings;
 using Microsoft.Extensions.Options;
 using Tesseract;

@@ -1,4 +1,4 @@
-using Application.Interfaces;
+using Application.Interfaces.Voting.Verification;
 
 namespace Shared.Ocr;
 
