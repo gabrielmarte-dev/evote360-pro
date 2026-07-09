@@ -1,5 +1,3 @@
-using System;
-
 namespace Application.Dtos.Candidate;
 
 public class CandidateDto
