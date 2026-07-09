@@ -12,4 +12,11 @@ public class LeaderDashboardViewModel
     public int ActiveAlliances { get; set; }
     public int PendingAlliances { get; set; }
     public List<ElectiveOfficeViewModel> UnassignedOffices { get; set; } = new();
+
+    // Nuevas propiedades requeridas por el checklist
+    public int ActiveCandidatesCount { get; set; }
+    public int InactiveCandidatesCount { get; set; }
+    public int AssignedCandidatesCount { get; set; }
+    public int ActiveAlliancesCount { get; set; }
+    public int PendingReceivedAlliancesCount { get; set; }
 }
