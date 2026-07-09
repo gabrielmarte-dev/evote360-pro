@@ -26,6 +26,11 @@ public class CreateUserViewModel
     [DataType(DataType.Password)]
     [Display(Name = "Contraseña")]
     public string Password { get; set; } = string.Empty;
+    
+    [Required(ErrorMessage = "La confirmacion de contraseña es obligatoria.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Confirmar Contraseña")]
+    public string ConfirmPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "El rol es obligatorio.")]
     [Display(Name = "Rol")]
@@ -33,4 +38,6 @@ public class CreateUserViewModel
 
     [Display(Name = "Partido Político")]
     public int? PoliticalPartyId { get; set; }
+
+    public System.Collections.Generic.List<Application.ViewModels.PoliticalParty.PoliticalPartyViewModel> AvailableParties { get; set; } = new();
 }
