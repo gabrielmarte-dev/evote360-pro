@@ -1,9 +1,12 @@
 using Application.Dtos.User;
-using Application.Interfaces;
+using Application.Interfaces.PoliticalOrganizations;
 using Application.ViewModels.User;
+using Application.Common.Mappings;
+using Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using Application.Interfaces.IdentityAndAccess;
 
 namespace Web.Controllers;
 
@@ -11,29 +14,27 @@ namespace Web.Controllers;
 public class UsersController : Controller
 {
     private readonly IUserService _userService;
-    private readonly IPoliticalPartyService _politicalPartyService;
+    private readonly ILeaderAssignmentService _leaderAssignmentService;
+    private readonly IElectionRepository _electionRepository;
 
-    public UsersController(IUserService userService, IPoliticalPartyService politicalPartyService)
+    public UsersController(
+        IUserService userService,
+        ILeaderAssignmentService leaderAssignmentService,
+        IElectionRepository electionRepository)
     {
         _userService = userService;
-        _politicalPartyService = politicalPartyService;
+        _leaderAssignmentService = leaderAssignmentService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
         var dtos = await _userService.GetAllUsersAsync();
-        var viewModels = dtos.Select(d => new UserViewModel
-        {
-            Id = d.Id,
-            FirstName = d.FirstName,
-            LastName = d.LastName,
-            Email = d.Email,
-            Username = d.Username,
-            Role = d.Role,
-            PoliticalPartyId = d.PoliticalPartyId,
-            IsActive = d.IsActive
-        }).ToList();
+        var viewModels = dtos.Select(d => d.ToViewModel()).ToList();
+
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
         return View(viewModels);
     }
@@ -41,8 +42,10 @@ public class UsersController : Controller
     [HttpGet]
     public async Task<IActionResult> Create()
     {
-        await PopulateAvailablePartiesAsync();
-        return View(new CreateUserViewModel());
+        var model = new CreateUserViewModel();
+        await PopulateAvailablePartiesAsync(createModel: model);
+
+        return View(model);
     }
 
     [HttpPost]
@@ -51,7 +54,7 @@ public class UsersController : Controller
     {
         if (!ModelState.IsValid)
         {
-            await PopulateAvailablePartiesAsync();
+            await PopulateAvailablePartiesAsync(createModel: model);
             return View(model);
         }
 
@@ -62,6 +65,7 @@ public class UsersController : Controller
             Email = model.Email,
             Username = model.Username,
             Password = model.Password,
+            ConfirmPassword = model.ConfirmPassword,
             Role = model.Role,
             PoliticalPartyId = model.PoliticalPartyId
         };
@@ -69,7 +73,7 @@ public class UsersController : Controller
         var result = await _userService.CreateUserAsync(dto);
         if (result.IsFailure)
         {
-            await PopulateAvailablePartiesAsync();
+            await PopulateAvailablePartiesAsync(createModel: model);
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
         }
@@ -87,20 +91,9 @@ public class UsersController : Controller
             return NotFound(result.Error);
         }
 
-        var dto = result.Value;
-        var model = new EditUserViewModel
-        {
-            Id = dto.Id,
-            FirstName = dto.FirstName,
-            LastName = dto.LastName,
-            Email = dto.Email,
-            Username = dto.Username,
-            Role = dto.Role,
-            PoliticalPartyId = dto.PoliticalPartyId,
-            IsActive = dto.IsActive
-        };
+        var model = result.Value.ToEditViewModel();
+        await PopulateAvailablePartiesAsync(editingUserId: id, editModel: model);
 
-        await PopulateAvailablePartiesAsync(id);
         return View(model);
     }
 
@@ -115,7 +108,7 @@ public class UsersController : Controller
 
         if (!ModelState.IsValid)
         {
-            await PopulateAvailablePartiesAsync(id);
+            await PopulateAvailablePartiesAsync(editingUserId: id, editModel: model);
             return View(model);
         }
 
@@ -127,6 +120,7 @@ public class UsersController : Controller
             Email = model.Email,
             Username = model.Username,
             Password = model.Password,
+            ConfirmPassword = model.ConfirmPassword,
             Role = model.Role,
             PoliticalPartyId = model.PoliticalPartyId,
             IsActive = model.IsActive
@@ -136,7 +130,7 @@ public class UsersController : Controller
         var result = await _userService.UpdateUserAsync(id, dto, activeUserId);
         if (result.IsFailure)
         {
-            await PopulateAvailablePartiesAsync(id);
+            await PopulateAvailablePartiesAsync(editingUserId: id, editModel: model);
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
         }
@@ -163,26 +157,61 @@ public class UsersController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
+    {
+        var userResult = await _userService.GetUserByIdAsync(id);
+        if (userResult.IsFailure)
+        {
+            TempData["ErrorMessage"] = userResult.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var dto = new UpdateUserDto
+        {
+            Id = userResult.Value.Id,
+            FirstName = userResult.Value.FirstName,
+            LastName = userResult.Value.LastName,
+            Email = userResult.Value.Email,
+            Username = userResult.Value.Username,
+            Role = userResult.Value.Role,
+            PoliticalPartyId = userResult.Value.PoliticalPartyId,
+            IsActive = true
+        };
+
+        int activeUserId = GetActiveUserId();
+        var result = await _userService.UpdateUserAsync(id, dto, activeUserId);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Usuario activado correctamente.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
     private int GetActiveUserId()
     {
         var claim = User.FindFirst(ClaimTypes.NameIdentifier);
         return claim != null && int.TryParse(claim.Value, out var id) ? id : 0;
     }
 
-    private async Task PopulateAvailablePartiesAsync(int? editingUserId = null)
+    private async Task PopulateAvailablePartiesAsync(int? editingUserId = null, CreateUserViewModel? createModel = null, EditUserViewModel? editModel = null)
     {
-        var users = await _userService.GetAllUsersAsync();
-        var parties = await _politicalPartyService.GetAllPartiesAsync();
+        var parties = await _leaderAssignmentService.GetAvailablePartiesForLeadersAsync(editingUserId);
+        var partyViewModels = parties.Select(p => p.ToViewModel()).ToList();
 
-        var assignedPartyIds = users
-            .Where(u => u.Role == Domain.Enums.UserRole.Leader && u.PoliticalPartyId.HasValue && u.Id != editingUserId)
-            .Select(u => u.PoliticalPartyId!.Value)
-            .ToHashSet();
-
-        var availableParties = parties
-            .Where(p => p.IsActive && !assignedPartyIds.Contains(p.Id))
-            .ToList();
-
-        ViewBag.AvailableParties = availableParties;
+        if (createModel != null)
+        {
+            createModel.AvailableParties = partyViewModels;
+        }
+        if (editModel != null)
+        {
+            editModel.AvailableParties = partyViewModels;
+        }
     }
 }
