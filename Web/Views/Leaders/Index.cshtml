@@ -13,57 +13,83 @@
         }
         else
         {
-            <div class="h-20 w-20 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-sm uppercase">
+            <div class="h-20 w-20 rounded-full bg-gradient-to-br from-sky-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-sm uppercase">
                 @(Model.PartyAcronym.Length > 2 ? Model.PartyAcronym.Substring(0, 2) : Model.PartyAcronym)
             </div>
         }
         <div>
             <h1 class="text-2xl font-bold text-gray-900">@Model.PartyName</h1>
-            <p class="text-indigo-600 font-mono font-bold">Siglas: @Model.PartyAcronym</p>
+            <p class="text-sky-600 font-mono font-bold">Siglas: @Model.PartyAcronym</p>
         </div>
     </div>
-    <div class="bg-indigo-50 border border-indigo-100 rounded-md px-4 py-2.5 text-center">
-        <span class="text-xs text-indigo-700 font-semibold uppercase tracking-wider block">Rol de Usuario</span>
-        <span class="text-sm text-indigo-900 font-bold">Dirigente Político</span>
+    <div class="bg-sky-50 border border-sky-100 rounded-md px-4 py-2.5 text-center">
+        <span class="text-xs text-sky-700 font-semibold uppercase tracking-wider block">Rol de Usuario</span>
+        <span class="text-sm text-sky-900 font-bold">Dirigente Político</span>
     </div>
 </div>
 
 <!-- Statistics Cards -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-    <!-- Candidates Card -->
-    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+    <!-- Active Candidates Card -->
+    <div class="bg-white rounded-lg p-5 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
         <div>
-            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Candidatos Registrados</span>
-            <span class="block mt-2 text-4xl font-extrabold text-blue-600">@Model.TotalCandidates</span>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Candidatos Activos</span>
+            <span class="block mt-2 text-3xl font-extrabold text-emerald-600">@Model.ActiveCandidatesCount</span>
         </div>
-        <div class="bg-blue-50 text-blue-500 rounded-full p-3.5 border border-blue-100">
-            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        <div class="bg-emerald-50 text-emerald-500 rounded-full p-3 border border-emerald-100">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- Inactive Candidates Card -->
+    <div class="bg-white rounded-lg p-5 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+        <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Candidatos Inactivos</span>
+            <span class="block mt-2 text-3xl font-extrabold text-gray-600">@Model.InactiveCandidatesCount</span>
+        </div>
+        <div class="bg-gray-50 text-gray-500 rounded-full p-3 border border-gray-100">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- Assigned Candidates Card -->
+    <div class="bg-white rounded-lg p-5 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+        <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Candidatos Asignados</span>
+            <span class="block mt-2 text-3xl font-extrabold text-blue-600">@Model.AssignedCandidatesCount</span>
+        </div>
+        <div class="bg-blue-50 text-blue-500 rounded-full p-3 border border-blue-100">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
             </svg>
         </div>
     </div>
 
     <!-- Active Alliances Card -->
-    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+    <div class="bg-white rounded-lg p-5 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
         <div>
             <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Alianzas Aceptadas</span>
-            <span class="block mt-2 text-4xl font-extrabold text-green-600">@Model.ActiveAlliances</span>
+            <span class="block mt-2 text-3xl font-extrabold text-sky-600">@Model.ActiveAlliancesCount</span>
         </div>
-        <div class="bg-green-50 text-green-500 rounded-full p-3.5 border border-green-100">
-            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div class="bg-sky-50 text-sky-500 rounded-full p-3 border border-sky-100">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
             </svg>
         </div>
     </div>
 
     <!-- Pending Alliances Card -->
-    <div class="bg-white rounded-lg p-6 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
+    <div class="bg-white rounded-lg p-5 shadow-sm ring-1 ring-gray-900/5 border border-gray-100 flex items-center justify-between">
         <div>
-            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Alianzas Pendientes</span>
-            <span class="block mt-2 text-4xl font-extrabold text-orange-500">@Model.PendingAlliances</span>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Solicitudes de Alianza Recibidas Pendientes</span>
+            <span class="block mt-2 text-3xl font-extrabold text-amber-500">@Model.PendingReceivedAlliancesCount</span>
         </div>
-        <div class="bg-orange-50 text-orange-500 rounded-full p-3.5 border border-orange-100">
-            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div class="bg-amber-50 text-amber-500 rounded-full p-3 border border-amber-100">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
         </div>
