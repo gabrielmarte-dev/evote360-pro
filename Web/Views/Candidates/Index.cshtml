@@ -10,10 +10,10 @@
         <p class="mt-2 text-sm text-gray-600">Gestione el listado de candidatos pertenecientes a su organización política.</p>
     </div>
     <div class="mt-4 sm:mt-0 flex gap-x-3">
-        <a asp-controller="Leaders" asp-action="Index" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
+        <a asp-controller="Leaders" asp-action="Index" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-colors">
             Volver al Panel
         </a>
-        <a asp-action="Create" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
+        <a asp-action="Create" class="inline-flex items-center justify-center rounded-md border border-transparent bg-sky-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-colors">
             Nuevo Candidato
         </a>
     </div>
@@ -91,7 +91,7 @@
                                     }
                                     else
                                     {
-                                        <div class="h-10 w-10 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-500 text-xs font-bold shadow-inner">
+                                        <div class="h-10 w-10 rounded-full bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-500 text-xs font-bold shadow-inner">
                                             @(candidate.FirstName.Substring(0, 1))@(candidate.LastName.Substring(0, 1))
                                         </div>
                                     }
@@ -111,7 +111,7 @@
                                 </td>
                                 <td class="relative whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm font-medium">
                                     <div class="flex items-center justify-end space-x-4">
-                                        <a asp-action="Edit" asp-route-id="@candidate.Id" class="text-indigo-600 hover:text-indigo-900 transition-colors">Editar</a>
+                                        <a asp-action="Edit" asp-route-id="@candidate.Id" class="text-sky-600 hover:text-sky-900 transition-colors">Editar</a>
                                         @if (candidate.IsActive)
                                         {
                                             <form asp-action="Delete" asp-route-id="@candidate.Id" method="post" onsubmit="return confirm('¿Está seguro de que desea desactivar este candidato?');" class="inline">

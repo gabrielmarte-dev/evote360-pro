@@ -1,58 +1,42 @@
 using Application.Dtos.CandidateOfficeAssignment;
-using Application.Interfaces;
 using Application.ViewModels.CandidateOfficeAssignment;
+using Application.Common.Mappings;
 using Domain.Interfaces;
+using Web.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using Application.Interfaces.Candidacies;
+using Application.Interfaces.IdentityAndAccess;
 
 namespace Web.Controllers;
 
 [Authorize(Roles = "Leader")]
+[RequireAssignedParty]
 public class CandidateOfficeAssignmentsController : Controller
 {
     private readonly ICandidateOfficeAssignmentService _candidateOfficeAssignmentService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IElectionRepository _electionRepository;
 
     public CandidateOfficeAssignmentsController(
         ICandidateOfficeAssignmentService candidateOfficeAssignmentService,
-        IUserRepository userRepository)
+        ICurrentUserService currentUserService,
+        IElectionRepository electionRepository)
     {
         _candidateOfficeAssignmentService = candidateOfficeAssignmentService;
-        _userRepository = userRepository;
+        _currentUserService = currentUserService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var dtos = await _candidateOfficeAssignmentService.GetActiveAssignmentsByPartyAsync(partyId);
+        var viewModels = dtos.Select(d => d.ToViewModel()).ToList();
 
-        var dtos = await _candidateOfficeAssignmentService.GetActiveAssignmentsByPartyAsync(partyId.Value);
-        var viewModels = dtos.Select(d => new CandidateOfficeAssignmentViewModel
-        {
-            Id = d.Id,
-            NominatingPartyId = d.NominatingPartyId,
-            NominatingPartyName = d.NominatingPartyName,
-            NominatingPartyAcronym = d.NominatingPartyAcronym,
-            CandidateId = d.CandidateId,
-            CandidateFullName = d.CandidateFullName,
-            CandidatePhotoUrl = d.CandidatePhotoUrl,
-            ElectiveOfficeId = d.ElectiveOfficeId,
-            ElectiveOfficeName = d.ElectiveOfficeName,
-            CandidacyType = d.CandidacyType,
-            PoliticalAllianceId = d.PoliticalAllianceId,
-            OriginAssignmentId = d.OriginAssignmentId,
-            IsActive = d.IsActive,
-            AssignedAt = d.AssignedAt,
-            RemovedAt = d.RemovedAt
-        }).ToList();
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
         return View(viewModels);
     }
@@ -60,14 +44,16 @@ public class CandidateOfficeAssignmentsController : Controller
     [HttpGet]
     public async Task<IActionResult> Assign()
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection != null)
         {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
+            TempData["ErrorMessage"] = "No se pueden modificar asignaciones de candidatos a puestos mientras exista una elección activa.";
+            return RedirectToAction(nameof(Index));
         }
 
-        var model = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId.Value);
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var model = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId);
+
         return View(model);
     }
 
@@ -75,16 +61,18 @@ public class CandidateOfficeAssignmentsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Assign(AssignCandidateOfficeViewModel model)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection != null)
         {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
+            TempData["ErrorMessage"] = "No se pueden modificar asignaciones de candidatos a puestos mientras exista una elección activa.";
+            return RedirectToAction(nameof(Index));
         }
+
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
 
         if (!ModelState.IsValid)
         {
-            var formModel = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId.Value);
+            var formModel = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId);
             model.AvailableCandidates = formModel.AvailableCandidates;
             model.AvailableOffices = formModel.AvailableOffices;
             return View(model);
@@ -96,12 +84,12 @@ public class CandidateOfficeAssignmentsController : Controller
             ElectiveOfficeId = model.ElectiveOfficeId
         };
 
-        var result = await _candidateOfficeAssignmentService.AssignCandidateAsync(partyId.Value, dto);
+        var result = await _candidateOfficeAssignmentService.AssignCandidateAsync(partyId, dto);
         if (result.IsFailure)
         {
             ModelState.AddModelError(string.Empty, result.Error);
 
-            var formModel = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId.Value);
+            var formModel = await _candidateOfficeAssignmentService.GetAssignFormModelAsync(partyId);
             model.AvailableCandidates = formModel.AvailableCandidates;
             model.AvailableOffices = formModel.AvailableOffices;
             return View(model);
@@ -115,14 +103,15 @@ public class CandidateOfficeAssignmentsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Remove(int id)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        if (activeElection != null)
         {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
+            TempData["ErrorMessage"] = "No se pueden modificar asignaciones de candidatos a puestos mientras exista una elección activa.";
+            return RedirectToAction(nameof(Index));
         }
 
-        var result = await _candidateOfficeAssignmentService.RemoveAssignmentAsync(id, partyId.Value);
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var result = await _candidateOfficeAssignmentService.RemoveAssignmentAsync(id, partyId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
@@ -133,16 +122,5 @@ public class CandidateOfficeAssignmentsController : Controller
         }
 
         return RedirectToAction(nameof(Index));
-    }
-
-    private async Task<int?> GetLeaderPartyIdAsync()
-    {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (claim == null || !int.TryParse(claim.Value, out var userId))
-        {
-            return null;
-        }
-        var user = await _userRepository.GetByIdAsync(userId);
-        return user?.PoliticalPartyId;
     }
 }
