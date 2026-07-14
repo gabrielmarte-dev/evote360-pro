@@ -1,6 +1,7 @@
 using Application.Dtos.Citizen;
-using Application.Interfaces;
+using Application.Interfaces.CitizenRegistry;
 using Application.ViewModels.Citizen;
+using Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,10 +11,12 @@ namespace Web.Controllers;
 public class CitizensController : Controller
 {
     private readonly ICitizenService _citizenService;
+    private readonly IElectionRepository _electionRepository;
 
-    public CitizensController(ICitizenService citizenService)
+    public CitizensController(ICitizenService citizenService, IElectionRepository electionRepository)
     {
         _citizenService = citizenService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
@@ -31,6 +34,9 @@ public class CitizensController : Controller
             CreatedAt = c.CreatedAt,
             UpdatedAt = c.UpdatedAt
         }).ToList();
+
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
         return View(viewModels);
     }
@@ -139,6 +145,39 @@ public class CitizensController : Controller
         else
         {
             TempData["SuccessMessage"] = "Ciudadano desactivado correctamente.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
+    {
+        var citizenResult = await _citizenService.GetCitizenByIdAsync(id);
+        if (citizenResult.IsFailure)
+        {
+            TempData["ErrorMessage"] = citizenResult.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var dto = new UpdateCitizenDto
+        {
+            FirstName = citizenResult.Value.FirstName,
+            LastName = citizenResult.Value.LastName,
+            Email = citizenResult.Value.Email,
+            IdentityDocumentNumber = citizenResult.Value.IdentityDocumentNumber,
+            IsActive = true
+        };
+
+        var result = await _citizenService.UpdateCitizenAsync(id, dto);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Ciudadano activado correctamente.";
         }
 
         return RedirectToAction(nameof(Index));
