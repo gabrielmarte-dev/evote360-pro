@@ -1,0 +1,180 @@
+@model List<Application.Dtos.Elector.ElectorOfficeDto>
+
+@{
+    Layout = "~/Views/Shared/_LayoutLogin.cshtml";
+    ViewData["Title"] = "Boleta Electoral";
+}
+
+<!-- Contenedor alineado con el diseño de eVote360 Pro (Opción 3) -->
+<div class="flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10 min-h-[80vh]">
+    
+    <!-- Tarjeta Central Principal -->
+    <div class="max-w-3xl w-full bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(8,_112,_184,_0.07)] p-8 sm:p-12 relative overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
+        
+        <!-- Detalle de color superior (Acento) -->
+        <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-sky-400 to-sky-600"></div>
+        
+        <!-- Loading Overlay (Efecto Glassmorphism) -->
+        <div id="loadingOverlay" class="hidden absolute inset-0 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center transition-all duration-300 rounded-[2rem]">
+            <div class="relative flex items-center justify-center">
+                <div class="w-16 h-16 border-4 border-sky-100 border-t-sky-600 rounded-full animate-spin"></div>
+                <div class="absolute text-sky-600">
+                    <i class="ph-fill ph-fingerprint text-2xl animate-pulse"></i>
+                </div>
+            </div>
+            <h3 class="mt-6 text-xl font-bold text-slate-800 tracking-tight">Procesando Voto</h3>
+            <p class="mt-2 text-[15px] text-slate-500 max-w-xs leading-relaxed">
+                Registrando su voto de manera segura y confidencial. Por favor, espere.
+            </p>
+        </div>
+
+        <!-- Encabezado de la Tarjeta (Fijo) -->
+        <div class="flex-shrink-0">
+            <div class="mb-8 flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
+                <div class="h-16 w-16 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 flex-shrink-0 shadow-inner border border-sky-100/50">
+                    <i class="ph-fill ph-list-checks text-3xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800 tracking-tight">Boleta Electoral</h2>
+                    <p class="mt-2 text-[15px] text-slate-500 leading-relaxed">
+                        Seleccione un candidato para cada uno de los puestos electivos disponibles para poder finalizar su voto.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Elector Metadata Banner -->
+            <div class="rounded-2xl bg-slate-50 p-4 sm:px-6 border border-slate-100 flex flex-col sm:flex-row items-center justify-between text-sm mb-8 gap-2 shadow-sm">
+                <div class="flex items-center gap-2 text-slate-500 font-medium uppercase tracking-wider text-xs">
+                    <i class="ph-fill ph-user-circle text-lg text-sky-500"></i>
+                    Elector Verificado
+                </div>
+                <div class="text-slate-800 font-bold text-base bg-white px-4 py-1.5 rounded-lg border border-slate-200">
+                    @using Microsoft.AspNetCore.Http
+                    @Context.Session.GetString("ElectorName")
+                </div>
+            </div>
+
+            <!-- System Alerts / Error Messages -->
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="rounded-2xl bg-red-50/50 p-4 border border-red-100 mb-8">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 text-red-500 flex items-center justify-center mt-0.5">
+                            <i class="ph-fill ph-warning-circle text-2xl"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h4 class="text-sm font-bold text-red-800 tracking-wide">Faltan Selecciones</h4>
+                            <p class="text-sm font-medium text-red-600 mt-1">@TempData["ErrorMessage"]</p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Puestos Electivos Stack (Con Scroll) -->
+        <div class="space-y-5 overflow-y-auto pr-2 pb-4 custom-scrollbar flex-grow">
+            @if (Model == null || !Model.Any())
+            {
+                <div class="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                    <i class="ph ph-archive-box text-4xl text-slate-300 mb-3"></i>
+                    <div class="text-[15px] text-slate-500 font-medium">
+                        No hay puestos electivos disponibles en esta elección.
+                    </div>
+                </div>
+            }
+            else
+            {
+                foreach (var office in Model)
+                {
+                    <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:border-sky-300 hover:shadow-md transition-all duration-300 flex flex-col gap-5 relative overflow-hidden group">
+                        
+                        <!-- Línea indicadora lateral opcional si ya votó -->
+                        @if (office.IsVoted)
+                        {
+                            <div class="absolute left-0 top-0 bottom-0 w-1 bg-emerald-400 opacity-70"></div>
+                        }
+
+                        <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800 leading-tight">@office.Name</h3>
+                                <p class="text-sm text-slate-500 mt-1 leading-relaxed">@office.Description</p>
+                            </div>
+                            
+                            <!-- Badges de Estado -->
+                            @if (office.IsVoted)
+                            {
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 uppercase tracking-wide flex-shrink-0">
+                                    <i class="ph-bold ph-check-circle text-sm"></i>
+                                    Votado
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-100 uppercase tracking-wide flex-shrink-0 animate-pulse">
+                                    <i class="ph-bold ph-clock text-sm"></i>
+                                    Pendiente
+                                </span>
+                            }
+                        </div>
+                        
+                        <!-- Stats del Puesto -->
+                        <div class="flex justify-between items-center bg-slate-50 rounded-xl p-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider border border-slate-100">
+                            <div class="flex items-center gap-1.5">
+                                <i class="ph-fill ph-flag text-sky-400 text-sm"></i> 
+                                Partidos: <span class="text-slate-800 text-sm font-extrabold ml-1">@office.PartiesCount</span>
+                            </div>
+                            <div class="h-4 w-px bg-slate-200"></div>
+                            <div class="flex items-center gap-1.5">
+                                <i class="ph-fill ph-users text-sky-400 text-sm"></i> 
+                                Candidatos: <span class="text-slate-800 text-sm font-extrabold ml-1">@office.CandidatesCount</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Botón de Acción Individual -->
+                        <div>
+                            <a href="/Elector/SelectCandidate?officeId=@office.Id" 
+                               class="w-full flex justify-center items-center gap-2 py-3.5 px-4 text-sm font-bold rounded-xl transition-all duration-300 @(office.IsVoted ? "border border-sky-200 text-sky-600 bg-sky-50/50 hover:bg-sky-50" : "border border-transparent text-white bg-slate-900 hover:bg-sky-600 shadow-lg shadow-slate-900/20 hover:shadow-sky-500/30 transform group-hover:-translate-y-0.5")">
+                                @(office.IsVoted ? "Modificar Selección" : "Seleccionar Candidato")
+                                <i class="ph-bold @(office.IsVoted ? "ph-pencil-simple" : "ph-arrow-right") text-lg"></i>
+                            </a>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <!-- Formulario para Finalizar Voto (Fijo al fondo) -->
+        @if (Model != null && Model.Any())
+        {
+            <div class="pt-6 mt-2 border-t border-slate-100 flex-shrink-0">
+                <form id="finalizeForm" asp-action="FinalizeVoting" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" id="btnFinalize" 
+                            class="w-full flex items-center justify-center gap-2 py-4 px-4 border border-transparent text-base font-bold rounded-2xl text-white bg-sky-600 hover:bg-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-500/20 transition-all duration-300 shadow-[0_8px_20px_rgba(14,_165,_233,_0.3)] transform hover:-translate-y-0.5">
+                        <i class="ph-bold ph-paper-plane-tilt text-xl"></i>
+                        Finalizar votación
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+</div>
+
+
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            const $finalizeForm = $('#finalizeForm');
+            const $btnFinalize = $('#btnFinalize');
+            const $loadingOverlay = $('#loadingOverlay');
+
+            $finalizeForm.on('submit', function() {
+                // Prevenir mútliples envíos
+                $btnFinalize.prop('disabled', true);
+                // Mostrar el overlay estilizado
+                $loadingOverlay.removeClass('hidden');
+            });
+        });
+    </script>
+}

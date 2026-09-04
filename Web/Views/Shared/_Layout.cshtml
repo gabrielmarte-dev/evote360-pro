@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - eVote360 Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
+</head>
+<body class="bg-gray-50 text-gray-950 font-['Outfit',sans-serif] min-h-screen flex flex-col">
+    <header class="bg-white border-b border-gray-200 shadow-sm">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Cambio 1: min-h-[4rem] en lugar de h-16 para que se expanda si es necesario -->
+            <div class="flex justify-between min-h-[4rem] py-2">
+                <div class="flex flex-1">
+                    <div class="shrink-0 flex items-center">
+                        <span class="font-bold text-slate-800 text-2xl tracking-tight">eVote<span class="text-sky-600">360</span> <span class="font-light text-slate-400">Pro</span></span>
+                    </div>
+                    <!-- Cambio 2: gap-x-2 lg:gap-x-4, flex-wrap e items-stretch -->
+                    <div class="hidden sm:ml-6 sm:flex sm:flex-wrap sm:gap-x-2 lg:gap-x-4 sm:items-stretch">
+                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+                        {
+                            <!-- Cambio 3: Clases flex, justify-center, text-center, max-w y leading-tight -->
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Admin" asp-action="Index">
+                                Inicio
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="ElectiveOffices" asp-action="Index">
+                                Puesto Electivo
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Citizens" asp-action="Index">
+                                Ciudadanos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="PoliticalParties" asp-action="Index">
+                                Partidos políticos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Users" asp-action="Index">
+                                Usuarios
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="LeaderAssignments" asp-action="Index">
+                                Asignación de dirigentes políticos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Elecciones" asp-action="Index">
+                                Elecciones
+                            </a>
+                        }
+                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Leader"))
+                        {
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Leaders" asp-action="Index">
+                                Inicio
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="Candidates" asp-action="Index">
+                                Candidatos
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="PoliticalAlliances" asp-action="Index">
+                                Alianzas políticas
+                            </a>
+                            <a class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 flex items-center justify-center text-center px-2 py-1 border-b-2 text-xs lg:text-sm font-medium transition-colors leading-tight max-w-[130px]" asp-controller="CandidateOfficeAssignments" asp-action="Index">
+                                Asignar candidato a puesto
+                            </a>
+                        }
+                    </div>
+                </div>
+                <!-- Añadido shrink-0 ml-4 para evitar que la seccion de usuario se aplaste -->
+                <div class="flex items-center shrink-0 ml-4">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="text-xs sm:text-sm text-gray-600 mr-4">
+                            Hola, <strong class="text-gray-900 font-semibold">@User.Identity.Name</strong>
+                        </span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="inline">
+                            <button type="submit" class="bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors">
+                                Salir
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+    
+    <div class="grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://unpkg.com/@@phosphor-icons/web"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

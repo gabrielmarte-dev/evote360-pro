@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>@ViewData["Title"] - eVote360 Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/custom.css" asp-append-version="true"/>
+</head>
+<body class="font-['Outfit',sans-serif] antialiased bg-slate-50 min-h-screen flex items-center justify-center p-4 relative overflow-hidden min-w-0">
+    @if (ViewData["Title"]?.ToString() != "Iniciar Sesión" && User.Identity?.IsAuthenticated != true)
+    {
+        <header class="absolute top-0 right-0 p-6 flex justify-end w-full z-50">
+            <a href="/Account/Login" class="text-sm font-semibold text-slate-700 hover:text-slate-900 bg-white shadow-sm ring-1 ring-slate-900/5 hover:ring-slate-900/10 rounded-md px-4 py-2 transition-all">Acceder</a>
+        </header>
+    }
+    <div>
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="https://unpkg.com/@@phosphor-icons/web"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

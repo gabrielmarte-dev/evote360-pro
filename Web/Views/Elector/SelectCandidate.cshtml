@@ -1,0 +1,210 @@
+@model Application.Dtos.Elector.ElectorOfficeDetailsDto
+
+@{
+    Layout = "~/Views/Shared/_LayoutLogin.cshtml";
+    ViewData["Title"] = "Votación de Cargo";
+}
+
+<!-- Contenedor alineado con el diseño de eVote360 Pro (Opción 3) -->
+<div class="flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10 min-h-[80vh]">
+    
+    <!-- Tarjeta Central Principal -->
+    <div class="max-w-2xl w-full bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(8,_112,_184,_0.07)] p-8 sm:p-12 relative overflow-hidden border border-slate-100">
+        
+        <!-- Detalle de color superior (Acento) -->
+        <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-sky-400 to-sky-600"></div>
+        
+        <!-- Loading Overlay (Efecto Glassmorphism) -->
+        <div id="loadingOverlay" class="hidden absolute inset-0 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center transition-all duration-300 rounded-[2rem]">
+            <div class="relative flex items-center justify-center">
+                <div class="w-16 h-16 border-4 border-sky-100 border-t-sky-600 rounded-full animate-spin"></div>
+                <div class="absolute text-sky-600">
+                    <i class="ph-fill ph-fingerprint text-2xl animate-pulse"></i>
+                </div>
+            </div>
+            <h3 class="mt-6 text-xl font-bold text-slate-800 tracking-tight">Registrando Voto</h3>
+            <p class="mt-2 text-[15px] text-slate-500 max-w-xs leading-relaxed">
+                Guardando su selección de manera segura y confidencial. Por favor, espere.
+            </p>
+        </div>
+
+        <!-- Encabezado de la Tarjeta -->
+        <div class="mb-8">
+            <!-- Back Link -->
+            <a href="/Elector/ElectiveOffices" class="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-sky-600 transition-colors mb-6 group">
+                <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-sky-50 transition-colors">
+                    <i class="ph-bold ph-arrow-left text-lg group-hover:-translate-x-0.5 transition-transform"></i>
+                </div>
+                Volver a la boleta
+            </a>
+            
+            <h2 class="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+                @Model.OfficeName
+            </h2>
+            <p class="mt-2 text-[15px] text-slate-500 leading-relaxed">@Model.OfficeDescription</p>
+        </div>
+
+        <!-- Validation Error Message Alert -->
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="rounded-2xl bg-red-50/50 p-4 border border-red-100 mb-6">
+                <div class="flex">
+                    <div class="flex-shrink-0 text-red-500 flex items-center justify-center">
+                        <i class="ph-fill ph-warning-circle text-2xl"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h4 class="text-sm font-bold text-red-800 tracking-wide">Atención requerida</h4>
+                        <div asp-validation-summary="ModelOnly" class="text-sm font-medium text-red-600 mt-1 space-y-1"></div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Vote Form -->
+        <form id="voteForm" asp-action="SelectCandidate" method="post" class="space-y-6">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="OfficeId" value="@Model.OfficeId" />
+
+            <!-- Contenedor scrolleable para los candidatos -->
+            <div class="space-y-4 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                
+                @{
+                    // Clases para estados (usadas en Razor y JS)
+                    string activeClasses = "border-sky-500 bg-sky-50/30 ring-2 ring-sky-500/20 shadow-md";
+                    string inactiveClasses = "border-slate-200 bg-white hover:border-sky-300 hover:bg-slate-50 shadow-sm";
+                }
+
+                <!-- OPCIÓN ESPECIAL: NINGUNO (Voto en Blanco) -->
+                @{
+                    bool isNoneChecked = Model.SelectedAssignmentId == -1;
+                }
+                <label for="candidate_-1" class="candidate-card block relative rounded-2xl p-4 cursor-pointer transition-all duration-300 flex items-center gap-4 @(isNoneChecked ? activeClasses : inactiveClasses)">
+                    <input type="radio" name="SelectedAssignmentId" value="-1" id="candidate_-1" class="sr-only" @(isNoneChecked ? "checked" : "") />
+                    
+                    <div class="h-14 w-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 flex-shrink-0">
+                        <i class="ph ph-prohibit text-3xl"></i>
+                    </div>
+
+                    <div class="flex-grow">
+                        <div class="text-base font-bold text-slate-800">Ninguno</div>
+                        <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider mt-0.5">Votar en Blanco</div>
+                    </div>
+
+                    <!-- Indicador de Selección -->
+                    <div class="check-icon h-6 w-6 rounded-full bg-sky-600 flex items-center justify-center text-white flex-shrink-0 shadow-sm transition-transform @(isNoneChecked ? "scale-100 opacity-100" : "scale-0 opacity-0 absolute right-4")">
+                        <i class="ph-bold ph-check text-sm"></i>
+                    </div>
+                </label>
+
+                <!-- LISTA DE CANDIDATOS -->
+                @if (Model.Candidates != null && Model.Candidates.Any())
+                {
+                    foreach (var candidate in Model.Candidates)
+                    {
+                        bool isCandidateChecked = Model.SelectedAssignmentId == candidate.AssignmentId;
+                        
+                        <label for="candidate_@candidate.AssignmentId" class="candidate-card block relative rounded-2xl p-4 cursor-pointer transition-all duration-300 flex items-center gap-4 @(isCandidateChecked ? activeClasses : inactiveClasses)">
+                            <input type="radio" name="SelectedAssignmentId" value="@candidate.AssignmentId" id="candidate_@candidate.AssignmentId" class="sr-only" @(isCandidateChecked ? "checked" : "") />
+                            
+                            <!-- Foto del Candidato -->
+                            <div class="h-14 w-14 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0 flex items-center justify-center shadow-sm">
+                                @if (!string.IsNullOrEmpty(candidate.PhotoUrl))
+                                {
+                                    <img src="@candidate.PhotoUrl" alt="@candidate.CandidateName" class="h-full w-full object-cover" />
+                                }
+                                else
+                                {
+                                    <i class="ph ph-user text-2xl text-slate-400"></i>
+                                }
+                            </div>
+
+                            <!-- Información Candidato y Partido -->
+                            <div class="flex-grow">
+                                <div class="text-base font-bold text-slate-800 leading-snug">@candidate.CandidateName</div>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    @if (!string.IsNullOrEmpty(candidate.PartyLogoUrl))
+                                    {
+                                        <img src="@candidate.PartyLogoUrl" alt="@candidate.PartyName" class="h-5 w-5 object-contain rounded-sm" />
+                                    }
+                                    <span class="text-[11px] text-slate-500 font-bold uppercase tracking-wide">@candidate.PartyName</span>
+                                </div>
+                            </div>
+
+                            <!-- Indicador de Selección -->
+                            <div class="check-icon h-6 w-6 rounded-full bg-sky-600 flex items-center justify-center text-white flex-shrink-0 shadow-sm transition-transform @(isCandidateChecked ? "scale-100 opacity-100" : "scale-0 opacity-0 absolute right-4")">
+                                <i class="ph-bold ph-check text-sm"></i>
+                            </div>
+                        </label>
+                    }
+                }
+                else
+                {
+                    <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <i class="ph ph-users-three text-4xl text-slate-300 mb-2"></i>
+                        <div class="text-sm text-slate-500 font-medium">
+                            No hay candidatos registrados para este puesto.
+                        </div>
+                    </div>
+                }
+
+            </div>
+
+            <div class="border-t border-slate-100 pt-6 mt-6"></div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-col-reverse sm:flex-row gap-3">
+                <a href="/Elector/ElectiveOffices" class="w-full sm:w-1/3 flex justify-center items-center py-3.5 px-4 border border-slate-200 text-sm font-bold rounded-xl text-slate-600 bg-white hover:bg-slate-50 hover:text-slate-800 transition-colors shadow-sm">
+                    Cancelar
+                </a>
+                <button type="submit" id="btnSubmit" 
+                        class="w-full sm:w-2/3 flex items-center justify-center gap-2 py-3.5 px-4 text-sm font-bold rounded-xl text-white bg-slate-900 hover:bg-sky-600 shadow-lg shadow-slate-900/20 hover:shadow-sky-500/30 transition-all duration-300 transform hover:-translate-y-0.5">
+                    Guardar voto del puesto
+                    <i class="ph-bold ph-check-circle text-lg"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            const $voteForm = $('#voteForm');
+            const $btnSubmit = $('#btnSubmit');
+            const $loadingOverlay = $('#loadingOverlay');
+
+            // Clases de Tailwind para alternar estados visuales
+            const activeClasses = 'border-sky-500 bg-sky-50/30 ring-2 ring-sky-500/20 shadow-md';
+            const inactiveClasses = 'border-slate-200 bg-white hover:border-sky-300 hover:bg-slate-50 shadow-sm';
+
+            // Comportamiento de selección visual al cambiar radio button
+            $('input[name="SelectedAssignmentId"]').on('change', function() {
+                // Resetear todas las tarjetas
+                $('.candidate-card')
+                    .removeClass(activeClasses)
+                    .addClass(inactiveClasses);
+                
+                // Ocultar íconos con animación de escala
+                $('.check-icon')
+                    .removeClass('scale-100 opacity-100')
+                    .addClass('scale-0 opacity-0 absolute right-4');
+                
+                // Activar tarjeta seleccionada
+                if (this.checked) {
+                    const $card = $(this).closest('.candidate-card');
+                    $card.removeClass(inactiveClasses).addClass(activeClasses);
+                    
+                    $card.find('.check-icon')
+                        .removeClass('scale-0 opacity-0 absolute right-4')
+                        .addClass('scale-100 opacity-100 relative right-auto');
+                }
+            });
+
+            // Mostrar el loader estilizado al enviar
+            $voteForm.on('submit', function() {
+                $btnSubmit.prop('disabled', true);
+                $loadingOverlay.removeClass('hidden');
+            });
+        });
+    </script>
+}

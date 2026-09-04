@@ -1,0 +1,84 @@
+@model AssignCandidateOfficeViewModel
+
+@{
+    ViewData["Title"] = "Asignar Candidato a Puesto Electivo";
+}
+
+<div class="max-w-2xl mx-auto">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Asignar Candidato</h1>
+        <p class="mt-2 text-sm text-gray-600">Asigne un candidato (propio o aliado) a uno de los puestos electivos disponibles para su partido político.</p>
+    </div>
+
+    <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg border border-gray-100 p-6 sm:p-8">
+        <form asp-action="Assign" method="post" class="space-y-6">
+            @Html.AntiForgeryToken()
+            
+            <div asp-validation-summary="ModelOnly" class="rounded-md bg-red-50 p-4 border border-red-200 text-sm text-red-800"></div>
+
+            @if (!Model.AvailableCandidates.Any() || !Model.AvailableOffices.Any())
+            {
+                <div class="rounded-md bg-yellow-50 p-4 border border-yellow-200">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 010-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-yellow-800">No es posible realizar asignaciones</h3>
+                            <div class="mt-2 text-xs text-yellow-700 space-y-2">
+                                @if (!Model.AvailableCandidates.Any())
+                                {
+                                    <p>• No hay candidatos activos disponibles (propios sin asignación, o candidatos de partidos aliados con postulaciones propias que no hayan sido ya asignados en su partido).</p>
+                                }
+                                @if (!Model.AvailableOffices.Any())
+                                {
+                                    <p>• Su partido político ya tiene asignado un candidato para todos los puestos electivos activos en el sistema.</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end">
+                    <a asp-action="Index" class="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                        Volver al Listado
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <label asp-for="CandidateId" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                    <select asp-for="CandidateId" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm py-2.5 px-3 bg-white border" asp-items="Model.AvailableCandidates">
+                        <option value="">-- Seleccione un candidato --</option>
+                    </select>
+                    <span asp-validation-for="CandidateId" class="text-sm text-red-600 mt-1 block"></span>
+                </div>
+
+                <div>
+                    <label asp-for="ElectiveOfficeId" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                    <select asp-for="ElectiveOfficeId" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm py-2.5 px-3 bg-white border" asp-items="Model.AvailableOffices">
+                        <option value="">-- Seleccione un puesto electivo --</option>
+                    </select>
+                    <span asp-validation-for="ElectiveOfficeId" class="text-sm text-red-600 mt-1 block"></span>
+                </div>
+
+                <div class="mt-6 flex items-center justify-end gap-x-3">
+                    <a asp-action="Index" class="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="rounded-md bg-sky-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors">
+                        Asignar Candidato
+                    </button>
+                </div>
+            }
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+}

@@ -1,0 +1,73 @@
+@model SendAllianceRequestViewModel
+
+@{
+    ViewData["Title"] = "Nueva Solicitud de Alianza";
+}
+
+<div class="max-w-2xl mx-auto">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Nueva Solicitud de Alianza</h1>
+        <p class="mt-2 text-sm text-gray-600">Envíe una propuesta de alianza a otro partido político activo que se encuentre disponible.</p>
+    </div>
+
+    <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg border border-gray-100 p-6 sm:p-8">
+        <form asp-action="Create" method="post" class="space-y-6">
+            @Html.AntiForgeryToken()
+            
+            <div asp-validation-summary="ModelOnly" class="rounded-md bg-red-50 p-4 border border-red-200 text-sm text-red-800"></div>
+
+            @if (!Model.AvailableParties.Any())
+            {
+                <div class="rounded-md bg-yellow-50 p-4 border border-yellow-200">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 010-1.06z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-yellow-800">No hay partidos disponibles</h3>
+                            <div class="mt-2 text-xs text-yellow-700 space-y-1">
+                                <p>En este momento, no existen otros partidos políticos activos que cumplan con los requisitos para formar una alianza (deben estar activos, no tener una alianza activa aceptada, ni tener solicitudes pendientes con usted).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end">
+                    <a asp-action="Index" class="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                        Volver al Listado
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <label asp-for="ReceivingPartyId" class="block text-sm font-semibold text-gray-900 mb-2"></label>
+                    <select asp-for="ReceivingPartyId" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm py-2.5 px-3 bg-white border">
+                        <option value="">-- Seleccione un partido político --</option>
+                        @foreach (var party in Model.AvailableParties)
+                        {
+                            <option value="@party.Id">@party.Name (@party.Acronym)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ReceivingPartyId" class="text-sm text-red-600 mt-1 block"></span>
+                </div>
+
+                <div class="mt-6 flex items-center justify-end gap-x-3">
+                    <a asp-action="Index" class="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-950 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="rounded-md bg-sky-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors">
+                        Enviar Solicitud
+                    </button>
+                </div>
+            }
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+}

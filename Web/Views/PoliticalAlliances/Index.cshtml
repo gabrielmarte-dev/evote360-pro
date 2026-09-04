@@ -1,0 +1,356 @@
+@model Application.ViewModels.PoliticalAlliance.PoliticalAllianceIndexViewModel
+@using Domain.Enums
+
+@{
+    ViewData["Title"] = "Alianzas Políticas";
+    var leaderPartyId = Model.LeaderPartyId;
+    var activeAlliance = Model.Alliances.FirstOrDefault(a => a.IsActive && a.Status == AllianceStatus.Accepted);
+    var hasActiveAlliance = activeAlliance != null;
+    
+    var receivedRequests = Model.Alliances.Where(a => a.IsActive && a.Status == AllianceStatus.Pending && a.ReceivingPartyId == leaderPartyId).ToList();
+    var sentRequests = Model.Alliances.Where(a => a.IsActive && a.Status == AllianceStatus.Pending && a.RequestingPartyId == leaderPartyId).ToList();
+}
+
+<div class="sm:flex sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Alianzas Políticas</h1>
+        <p class="mt-2 text-sm text-gray-600">Gestione las solicitudes y alianzas vigentes de su organización política con otros partidos.</p>
+    </div>
+    <div class="mt-4 sm:mt-0 flex gap-x-3">
+        <a asp-controller="Leaders" asp-action="Index" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-colors">
+            Volver al Panel
+        </a>
+        @if (!hasActiveAlliance)
+        {
+            @if (ViewBag.IsElectionActive == true)
+            {
+                <button disabled class="inline-flex items-center justify-center rounded-md border border-transparent bg-gray-300 px-4 py-2 text-sm font-medium text-gray-500 shadow-sm cursor-not-allowed">
+                    Nueva Solicitud
+                </button>
+            }
+            else
+            {
+                <a asp-action="Create" class="inline-flex items-center justify-center rounded-md border border-transparent bg-sky-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-colors">
+                    Nueva Solicitud
+                </a>
+            }
+        }
+    </div>
+</div>
+
+@if (ViewBag.IsElectionActive == true)
+{
+    <div class="mb-6 rounded-md bg-yellow-50 p-4 border border-yellow-200 shadow-sm">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+                </svg>
+            </div>
+            <div class="ml-3">
+                <p class="text-sm font-medium text-yellow-800">No se pueden modificar alianzas políticas mientras exista una elección activa.</p>
+            </div>
+        </div>
+    </div>
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="mb-6 rounded-md bg-green-50 p-4 border border-green-200 shadow-sm animate-fade-in">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <p class="text-sm font-medium text-green-800">@TempData["SuccessMessage"]</p>
+            </div>
+        </div>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="mb-6 rounded-md bg-red-50 p-4 border border-red-200 shadow-sm animate-fade-in">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <p class="text-sm font-medium text-red-800">@TempData["ErrorMessage"]</p>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ALIANZA VIGENTE CARD -->
+@if (hasActiveAlliance)
+{
+    var alliedPartyName = activeAlliance!.RequestingPartyId == leaderPartyId ? activeAlliance.ReceivingPartyName : activeAlliance.RequestingPartyName;
+    var alliedPartyAcronym = activeAlliance.RequestingPartyId == leaderPartyId ? activeAlliance.ReceivingPartyAcronym : activeAlliance.RequestingPartyAcronym;
+    var alliedPartyLogo = activeAlliance.RequestingPartyId == leaderPartyId ? activeAlliance.ReceivingPartyLogoUrl : activeAlliance.RequestingPartyLogoUrl;
+
+    <div class="mb-8 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-sky-700 p-1 shadow-xl">
+        <div class="bg-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-x-5">
+                @if (!string.IsNullOrEmpty(alliedPartyLogo))
+                {
+                    <img src="@alliedPartyLogo" alt="Logo de @alliedPartyName" class="h-16 w-16 rounded-xl object-cover border-2 border-sky-100 shadow-md" />
+                }
+                else
+                {
+                    <div class="h-16 w-16 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 text-xl font-bold shadow-inner">
+                        @alliedPartyAcronym
+                    </div>
+                }
+                <div>
+                    <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-700/10 mb-2">Alianza Vigente</span>
+                    <h2 class="text-2xl font-bold text-gray-900 leading-tight">@alliedPartyName (@alliedPartyAcronym)</h2>
+                    <p class="text-sm text-gray-500 mt-1">Establecida el @activeAlliance.RespondedAt?.ToString("dd/MM/yyyy hh:mm tt")</p>
+                </div>
+            </div>
+            <div class="flex-shrink-0 text-center sm:text-right">
+                <p class="text-xs text-gray-400 max-w-xs mb-4">Mientras exista una alianza vigente, no podrá enviar ni recibir otras solicitudes de alianza.</p>
+                @if (ViewBag.IsElectionActive == true)
+                {
+                    <button disabled class="inline-flex items-center justify-center rounded-md border border-transparent bg-gray-300 px-4 py-2 text-sm font-medium text-gray-500 shadow-sm cursor-not-allowed">
+                        Eliminar alianza
+                    </button>
+                }
+                else
+                {
+                    <form asp-action="Terminate" asp-route-id="@activeAlliance.Id" method="post" onsubmit="return confirm('¿Está seguro de que desea eliminar esta alianza?');" class="inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="inline-flex items-center justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-colors cursor-pointer">
+                            Eliminar alianza
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="mb-8 rounded-xl bg-blue-50 border border-blue-200 p-5 flex items-start gap-4">
+        <div class="text-blue-500 flex-shrink-0">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </div>
+        <div>
+            <h3 class="font-semibold text-blue-900 text-sm">Sin alianza activa</h3>
+            <p class="text-xs text-blue-800 mt-1">Su organización política no tiene alianzas aceptadas actualmente. Puede enviar una solicitud a cualquier partido activo elegible o responder a las solicitudes entrantes.</p>
+        </div>
+    </div>
+}
+
+<!-- TABS NAVIGATION -->
+<div class="border-b border-gray-200 mb-6">
+    <nav class="flex space-x-8" aria-label="Tabs">
+        <button id="btn-tab-received" onclick="switchTab('received')" class="border-sky-500 text-sky-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer">
+            Solicitudes Recibidas
+            <span class="bg-sky-100 text-sky-600 ml-2 py-0.5 px-2.5 rounded-full text-xs font-semibold">@receivedRequests.Count</span>
+        </button>
+        <button id="btn-tab-sent" onclick="switchTab('sent')" class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer">
+            Solicitudes Enviadas
+            <span class="bg-gray-100 text-gray-600 ml-2 py-0.5 px-2.5 rounded-full text-xs font-semibold">@sentRequests.Count</span>
+        </button>
+    </nav>
+</div>
+
+<!-- TAB CONTENTS -->
+<div class="space-y-6">
+
+    <!-- RECEIVED REQUESTS TAB -->
+    <div id="tab-content-received" class="tab-pane">
+        <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg overflow-hidden border border-gray-100">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="py-3.5 pl-6 pr-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Partido Solicitante</th>
+                            <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Fecha Solicitud</th>
+                            <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
+                            <th scope="col" class="relative py-3.5 pl-3 pr-6">
+                                <span class="sr-only">Acciones</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        @if (!receivedRequests.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="py-12 text-center text-sm text-gray-500 sm:px-6">
+                                    <div class="flex flex-col items-center justify-center space-y-2">
+                                        <i class="ph ph-envelope text-4xl"></i>
+                                        <span>No ha recibido ninguna solicitud de alianza pendiente.</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var request in receivedRequests)
+                            {
+                                <tr class="hover:bg-gray-50 transition-colors">
+                                    <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
+                                        <div class="flex items-center gap-x-3">
+                                            @if (!string.IsNullOrEmpty(request.RequestingPartyLogoUrl))
+                                            {
+                                                <img src="@request.RequestingPartyLogoUrl" alt="Logo" class="h-9 w-9 rounded-lg object-cover border border-gray-200" />
+                                            }
+                                            else
+                                            {
+                                                <div class="h-9 w-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600 text-xs font-bold border border-gray-200">
+                                                    @request.RequestingPartyAcronym
+                                                </div>
+                                            }
+                                            <div>
+                                                <span class="font-semibold text-gray-900 block">@request.RequestingPartyName</span>
+                                                <span class="text-xs text-gray-500">@request.RequestingPartyAcronym</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
+                                        @request.RequestedAt.ToString("dd/MM/yyyy hh:mm tt")
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-4 text-sm">
+                                        <span class="inline-flex items-center rounded-md bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-800 ring-1 ring-inset ring-yellow-600/20">@request.StatusDescription</span>
+                                    </td>
+                                    <td class="relative whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm font-medium">
+                                        <div class="flex items-center justify-end gap-x-3">
+                                            @if (ViewBag.IsElectionActive == true)
+                                            {
+                                                <span class="text-gray-400 font-medium cursor-not-allowed mr-2">Aceptar</span>
+                                                <span class="text-gray-400 font-medium cursor-not-allowed">Rechazar</span>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Accept" asp-route-id="@request.Id" method="post" class="inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-md text-xs font-semibold shadow-sm transition-colors cursor-pointer">Aceptar</button>
+                                                </form>
+                                                <form asp-action="Reject" asp-route-id="@request.Id" method="post" class="inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="bg-white hover:bg-gray-50 text-red-600 border border-gray-200 px-3 py-1.5 rounded-md text-xs font-semibold shadow-sm transition-colors cursor-pointer">Rechazar</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- SENT REQUESTS TAB -->
+    <div id="tab-content-sent" class="tab-pane hidden">
+        <div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg overflow-hidden border border-gray-100">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="py-3.5 pl-6 pr-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Partido Destinatario</th>
+                            <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Fecha Solicitud</th>
+                            <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
+                            <th scope="col" class="relative py-3.5 pl-3 pr-6">
+                                <span class="sr-only">Acciones</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        @if (!sentRequests.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="py-12 text-center text-sm text-gray-500 sm:px-6">
+                                    <div class="flex flex-col items-center justify-center space-y-2">
+                                        <i class="ph ph-paper-plane text-4xl"></i>
+                                        <span>No ha enviado ninguna solicitud de alianza pendiente.</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var request in sentRequests)
+                            {
+                                <tr class="hover:bg-gray-50 transition-colors">
+                                    <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
+                                        <div class="flex items-center gap-x-3">
+                                            @if (!string.IsNullOrEmpty(request.ReceivingPartyLogoUrl))
+                                            {
+                                                <img src="@request.ReceivingPartyLogoUrl" alt="Logo" class="h-9 w-9 rounded-lg object-cover border border-gray-200" />
+                                            }
+                                            else
+                                            {
+                                                <div class="h-9 w-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600 text-xs font-bold border border-gray-200">
+                                                    @request.ReceivingPartyAcronym
+                                                </div>
+                                            }
+                                            <div>
+                                                <span class="font-semibold text-gray-900 block">@request.ReceivingPartyName</span>
+                                                <span class="text-xs text-gray-500">@request.ReceivingPartyAcronym</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
+                                        @request.RequestedAt.ToString("dd/MM/yyyy hh:mm tt")
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-4 text-sm">
+                                        <span class="inline-flex items-center rounded-md bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-800 ring-1 ring-inset ring-yellow-600/20">@request.StatusDescription</span>
+                                    </td>
+                                    <td class="relative whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm font-medium">
+                                        <div class="flex items-center justify-end">
+                                            @if (ViewBag.IsElectionActive == true)
+                                            {
+                                                <span class="text-gray-400 font-medium cursor-not-allowed text-xs">Cancelar Solicitud</span>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Cancel" asp-route-id="@request.Id" method="post" onsubmit="return confirm('¿Está seguro de que desea cancelar esta solicitud de alianza?');" class="inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="text-red-600 hover:text-red-900 transition-colors font-medium text-xs cursor-pointer">Cancelar Solicitud</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        function switchTab(tab) {
+            const btnReceived = document.getElementById('btn-tab-received');
+            const btnSent = document.getElementById('btn-tab-sent');
+            const contentReceived = document.getElementById('tab-content-received');
+            const contentSent = document.getElementById('tab-content-sent');
+
+            if (tab === 'received') {
+                btnReceived.className = 'border-sky-500 text-sky-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer';
+                btnSent.className = 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer';
+                contentReceived.classList.remove('hidden');
+                contentSent.classList.add('hidden');
+            } else {
+                btnReceived.className = 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer';
+                btnSent.className = 'border-sky-500 text-sky-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-all flex items-center gap-x-2 cursor-pointer';
+                contentReceived.classList.add('hidden');
+                contentSent.classList.remove('hidden');
+            }
+        }
+    </script>
+}

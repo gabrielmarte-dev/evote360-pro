@@ -1,0 +1,14 @@
+.idea/
+bin/
+obj/
+docs/
+.vscode/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+.vs/
+.github/
+appsettings.json
+appsettings.Development.json
+node_modules/
+uploads/
