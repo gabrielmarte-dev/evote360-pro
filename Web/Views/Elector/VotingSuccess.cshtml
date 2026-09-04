@@ -1,3 +1,4 @@
+@model Application.ViewModels.Elector.VotingSuccessViewModel
 @{
     Layout = "~/Views/Shared/_LayoutLogin.cshtml";
     ViewData["Title"] = "Voto Confirmado Exitosamente";
@@ -7,7 +8,7 @@
     <div class="max-w-md w-full space-y-8 bg-white border border-gray-100 shadow-xl rounded-2xl p-8 text-center relative overflow-hidden">
         <!-- Decoración de fondo premium -->
         <div class="absolute -top-10 -right-10 w-32 h-32 bg-emerald-50 rounded-full blur-2xl opacity-70"></div>
-        <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-indigo-50 rounded-full blur-2xl opacity-70"></div>
+        <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-sky-50 rounded-full blur-2xl opacity-70"></div>
 
         <div class="relative z-10">
             <!-- Icono de Éxito con Micro-animación -->
@@ -23,7 +24,7 @@
             <!-- Mensaje de Agradecimiento Personalizado -->
             <div class="mt-4 p-4 rounded-xl bg-gray-50 border border-gray-100 inline-block w-full">
                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Ciudadano(a)</p>
-                <p class="text-lg font-bold text-indigo-900 mt-0.5">@ViewBag.ElectorName</p>
+                <p class="text-lg font-bold text-sky-900 mt-0.5">@Model.ElectorName</p>
             </div>
 
             <p class="mt-5 text-sm text-gray-600 leading-relaxed">
@@ -33,9 +34,7 @@
             <!-- Panel Informativo de Correo Electrónico -->
             <div class="mt-6 rounded-xl bg-emerald-50/50 p-4 border border-emerald-100 flex items-start gap-3 text-left">
                 <div class="flex-shrink-0 text-emerald-600 mt-0.5">
-                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 19v-8.93a2 2 0 01.89-1.664l8-5.333a2 2 0 012.22 0l8 5.333A2 2 0 0121 10.07V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.75-4.5M21 19l-6.75-4.5M3 10l6.75 4.5M21 10l-6.75 4.5m0 0l-1.14.76a2 2 0 01-2.22 0l-1.14-.76" />
-                    </svg>
+                    <i class="ph ph-envelope-open text-xl"></i>
                 </div>
                 <div class="text-xs text-emerald-800 leading-relaxed font-medium">
                     Hemos enviado un correo electrónico con el resumen detallado de sus selecciones de voto a su dirección de correo registrada.
@@ -46,7 +45,7 @@
         <div class="border-t border-gray-100 my-6"></div>
 
         <div class="relative z-10">
-            <a href="@Url.Action("Index", "Elector")" class="group relative w-full flex justify-center py-3.5 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 shadow-md hover:shadow-lg transform active:scale-[0.98]">
+            <a href="@Url.Action("Index", "Elector")" class="group relative w-full flex justify-center py-3.5 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-sky-600 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition-all duration-200 shadow-md hover:shadow-lg transform active:scale-[0.98]">
                 Finalizar y Salir
             </a>
         </div>

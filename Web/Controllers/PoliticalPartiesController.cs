@@ -1,9 +1,9 @@
 using Application.Dtos.PoliticalParty;
-using Application.Interfaces;
+using Application.Interfaces.PoliticalOrganizations;
+using Application.Interfaces.Storage;
 using Application.ViewModels.PoliticalParty;
+using Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Web.Controllers;
@@ -12,14 +12,17 @@ namespace Web.Controllers;
 public class PoliticalPartiesController : Controller
 {
     private readonly IPoliticalPartyService _politicalPartyService;
-    private readonly IWebHostEnvironment _webHostEnvironment;
+    private readonly IFileStorageService _fileStorageService;
+    private readonly IElectionRepository _electionRepository;
 
     public PoliticalPartiesController(
         IPoliticalPartyService politicalPartyService,
-        IWebHostEnvironment webHostEnvironment)
+        IFileStorageService fileStorageService,
+        IElectionRepository electionRepository)
     {
         _politicalPartyService = politicalPartyService;
-        _webHostEnvironment = webHostEnvironment;
+        _fileStorageService = fileStorageService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
@@ -37,6 +40,9 @@ public class PoliticalPartiesController : Controller
             CreatedAt = d.CreatedAt,
             UpdatedAt = d.UpdatedAt
         }).ToList();
+
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
         return View(viewModels);
     }
@@ -59,7 +65,22 @@ public class PoliticalPartiesController : Controller
         string? logoUrl = null;
         if (model.Logo != null && model.Logo.Length > 0)
         {
-            logoUrl = await UploadLogoAsync(model.Logo);
+            var extension = System.IO.Path.GetExtension(model.Logo.FileName).ToLower();
+            if (extension != ".jpg" && extension != ".jpeg" && extension != ".png")
+            {
+                ModelState.AddModelError("Logo", "El logo del partido debe ser una imagen válida.");
+                return View(model);
+            }
+
+            try
+            {
+                logoUrl = await _fileStorageService.SaveFileAsync(model.Logo, "logos");
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "Ocurrió un error al subir el logo.");
+                return View(model);
+            }
         }
 
         var dto = new CreatePoliticalPartyDto
@@ -75,7 +96,7 @@ public class PoliticalPartiesController : Controller
         {
             if (!string.IsNullOrEmpty(logoUrl))
             {
-                DeleteLogoFile(logoUrl);
+                _fileStorageService.DeleteFile(logoUrl);
             }
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
@@ -128,8 +149,23 @@ public class PoliticalPartiesController : Controller
 
         if (model.Logo != null && model.Logo.Length > 0)
         {
-            logoUrl = await UploadLogoAsync(model.Logo);
-            newLogoUploaded = true;
+            var extension = System.IO.Path.GetExtension(model.Logo.FileName).ToLower();
+            if (extension != ".jpg" && extension != ".jpeg" && extension != ".png")
+            {
+                ModelState.AddModelError("Logo", "El logo del partido debe ser una imagen válida.");
+                return View(model);
+            }
+
+            try
+            {
+                logoUrl = await _fileStorageService.SaveFileAsync(model.Logo, "logos");
+                newLogoUploaded = true;
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "Ocurrió un error al subir el logo.");
+                return View(model);
+            }
         }
 
         var dto = new UpdatePoliticalPartyDto
@@ -147,7 +183,7 @@ public class PoliticalPartiesController : Controller
         {
             if (newLogoUploaded && !string.IsNullOrEmpty(logoUrl))
             {
-                DeleteLogoFile(logoUrl);
+                _fileStorageService.DeleteFile(logoUrl);
             }
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
@@ -155,7 +191,7 @@ public class PoliticalPartiesController : Controller
 
         if (newLogoUploaded && !string.IsNullOrEmpty(oldLogoUrl))
         {
-            DeleteLogoFile(oldLogoUrl);
+            _fileStorageService.DeleteFile(oldLogoUrl);
         }
 
         TempData["SuccessMessage"] = "Partido político actualizado correctamente.";
@@ -179,39 +215,37 @@ public class PoliticalPartiesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<string?> UploadLogoAsync(IFormFile file)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
     {
-        var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "logos");
-        if (!Directory.Exists(uploadsFolder))
+        var partyResult = await _politicalPartyService.GetPartyByIdAsync(id);
+        if (partyResult.IsFailure)
         {
-            Directory.CreateDirectory(uploadsFolder);
+            TempData["ErrorMessage"] = partyResult.Error;
+            return RedirectToAction(nameof(Index));
         }
 
-        var uniqueFileName = $"{Guid.NewGuid()}_{Path.GetFileName(file.FileName)}";
-        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-        using (var fileStream = new FileStream(filePath, FileMode.Create))
+        var dto = new UpdatePoliticalPartyDto
         {
-            await file.CopyToAsync(fileStream);
+            Id = partyResult.Value.Id,
+            Name = partyResult.Value.Name,
+            Description = partyResult.Value.Description,
+            Acronym = partyResult.Value.Acronym,
+            LogoUrl = partyResult.Value.LogoUrl,
+            IsActive = true
+        };
+
+        var result = await _politicalPartyService.UpdatePartyAsync(id, dto);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Partido político activado correctamente.";
         }
 
-        return $"/uploads/logos/{uniqueFileName}";
-    }
-
-    private void DeleteLogoFile(string logoUrl)
-    {
-        try
-        {
-            var relativePath = logoUrl.TrimStart('/');
-            var physicalPath = Path.Combine(_webHostEnvironment.WebRootPath, relativePath.Replace('/', Path.DirectorySeparatorChar));
-            if (System.IO.File.Exists(physicalPath))
-            {
-                System.IO.File.Delete(physicalPath);
-            }
-        }
-        catch
-        {
-            // Ignore error to avoid blocking the workflow
-        }
+        return RedirectToAction(nameof(Index));
     }
 }

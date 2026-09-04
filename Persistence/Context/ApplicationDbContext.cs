@@ -22,7 +22,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<ElectionParticipation> ElectionParticipations { get; set; }
     public DbSet<AnonymousBallot> AnonymousBallots { get; set; }
     public DbSet<Vote> Votes { get; set; }
-    public DbSet<AuditLog> AuditLogs { get; set; }
+    public DbSet<ElectionOfficeParticipation> ElectionOfficeParticipations { get; set; }
+    public DbSet<ElectionPartyParticipation> ElectionPartyParticipations { get; set; }
+    public DbSet<ElectionCandidateParticipation> ElectionCandidateParticipations { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

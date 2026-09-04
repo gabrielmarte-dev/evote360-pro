@@ -1,6 +1,7 @@
 using Application.Dtos.ElectiveOffice;
-using Application.Interfaces;
+using Application.Interfaces.Elections;
 using Application.ViewModels.ElectiveOffice;
+using Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,10 +11,12 @@ namespace Web.Controllers;
 public class ElectiveOfficesController : Controller
 {
     private readonly IElectiveOfficeService _electiveOfficeService;
+    private readonly IElectionRepository _electionRepository;
 
-    public ElectiveOfficesController(IElectiveOfficeService electiveOfficeService)
+    public ElectiveOfficesController(IElectiveOfficeService electiveOfficeService, IElectionRepository electionRepository)
     {
         _electiveOfficeService = electiveOfficeService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
@@ -29,6 +32,9 @@ public class ElectiveOfficesController : Controller
             CreatedAt = d.CreatedAt,
             UpdatedAt = d.UpdatedAt
         }).ToList();
+
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
         return View(viewModels);
     }
@@ -131,6 +137,38 @@ public class ElectiveOfficesController : Controller
         else
         {
             TempData["SuccessMessage"] = "Puesto electivo desactivado correctamente.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Activate(int id)
+    {
+        var officeResult = await _electiveOfficeService.GetOfficeByIdAsync(id);
+        if (officeResult.IsFailure)
+        {
+            TempData["ErrorMessage"] = officeResult.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var dto = new UpdateElectiveOfficeDto
+        {
+            Id = officeResult.Value.Id,
+            Name = officeResult.Value.Name,
+            Description = officeResult.Value.Description,
+            IsActive = true
+        };
+
+        var result = await _electiveOfficeService.UpdateOfficeAsync(id, dto);
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error;
+        }
+        else
+        {
+            TempData["SuccessMessage"] = "Puesto electivo activado correctamente.";
         }
 
         return RedirectToAction(nameof(Index));

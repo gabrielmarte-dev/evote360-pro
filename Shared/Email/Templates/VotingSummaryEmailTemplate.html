@@ -1,14 +1,43 @@
-<div style="background-color: #0f172a; color: #f8fafc; font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif; padding: 40px 20px; text-align: center; min-height: 100vh;">
-    <div style="max-width: 500px; margin: 0 auto; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 40px; box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); backdrop-filter: blur(10px);">
-        <h2 style="color: #10b981; font-weight: 800; margin-bottom: 10px; font-size: 24px;">eVote360 Pro</h2>
-        <p style="color: #94a3b8; font-size: 14px; margin-bottom: 30px;">Sistema de Votación Electrónica</p>
-        <hr style="border-color: rgba(255, 255, 255, 0.1); margin-bottom: 30px;" />
-        <h3 style="color: #ffffff; font-size: 18px; font-weight: 600; margin-bottom: 20px;">¡Voto Confirmado!</h3>
-        <p style="color: #cbd5e1; font-size: 15px; line-height: 1.6; margin-bottom: 25px; text-align: left;">Hola, <strong>{Name}</strong>. Su participación en la elección ha sido registrada de forma exitosa. Para fines de auditoría y transparencia, a continuación se muestra el resumen de sus selecciones:</p>
-        <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 30px; text-align: left; line-height: 1.6; font-size: 14px; color: #e2e8f0;">
+<div
+    style="background-color: #f8fafc; color: #334155; font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif; padding: 40px 20px; text-align: center; min-height: 100vh;">
+    <div
+        style="max-width: 500px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; padding: 40px; box-shadow: 0 10px 25px rgba(16, 185, 129, 0.05);">
+
+        <!-- Logo/Header -->
+        <div style="margin-bottom: 24px;">
+            <div
+                style="display: inline-block; width: 48px; height: 48px; background-color: #ecfdf5; border-radius: 12px; margin-bottom: 12px; border: 1px solid rgba(16, 185, 129, 0.2);">
+                <img src="https://res.cloudinary.com/dvutv9s8d/image/upload/v1781423539/check-circle_dmpioa.png" alt="Icono Éxito"
+                    style="width: 28px; height: 28px; margin-top: 10px;" />
+            </div>
+            <h2 style="color: #0f172a; font-weight: 800; margin: 0; font-size: 24px; letter-spacing: -0.5px;">eVote<span
+                    style="color: #0284c7;">360</span> <span style="font-weight: 300; color: #94a3b8;">Pro</span></h2>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #f1f5f9; margin-bottom: 30px;" />
+
+        <!-- Contenido -->
+        <h3 style="color: #059669; font-size: 22px; font-weight: 800; margin-bottom: 16px;">¡Voto Registrado con Éxito!
+        </h3>
+        <p style="color: #475569; font-size: 15px; line-height: 1.6; margin-bottom: 30px; text-align: left;">Hola
+            <strong>{Name}</strong>.<br>Su participación democrática ha sido registrada de forma segura en la urna
+            electrónica. Para fines de transparencia, a continuación se muestra el comprobante de su selección:
+        </p>
+
+        <!-- Resumen del Voto -->
+        <div
+            style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; margin-bottom: 32px; text-align: left; line-height: 1.7; font-size: 14px; color: #334155; border-left: 4px solid #10b981;">
             {SummaryText}
         </div>
-        <p style="color: #64748b; font-size: 12px; line-height: 1.5;">Nota: Su voto ha sido almacenado de manera secreta y anonimizada. Este resumen sirve como comprobante digital de que su participación fue registrada en la urna electrónica.</p>
+
+        <!-- Footer / Aviso -->
+        <div
+            style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; padding: 16px; display: flex; align-items: flex-start; gap: 12px; text-align: left;">
+            <p style="color: #b45309; font-size: 12px; line-height: 1.5; margin: 0;">Nota: Su voto ha sido procesado de
+                manera secreta y anonimizada. Este resumen sirve únicamente como comprobante digital personal.</p>
+        </div>
     </div>
-    <p style="color: #475569; font-size: 11px; margin-top: 30px;">&copy; 2026 eVote360 Pro. Todos los derechos reservados.</p>
+    <p style="color: #94a3b8; font-size: 12px; margin-top: 30px; font-weight: 500;">&copy;
+        <script>document.write(new Date().getFullYear())</script> eVote360 Pro. Todos los derechos reservados.
+    </p>
 </div>

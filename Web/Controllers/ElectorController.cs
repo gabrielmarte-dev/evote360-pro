@@ -1,10 +1,9 @@
-using Application.Interfaces;
+using Application.Interfaces.Elections;
+using Application.Interfaces.IdentityAndAccess;
+using Application.Interfaces.Voting;
 using Application.ViewModels.Elector;
 using Domain.Enums;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Web.Controllers;
 
@@ -12,51 +11,45 @@ public class ElectorController : Controller
 {
     private readonly IElectorService _electorService;
     private readonly IElectionService _electionService;
+    private readonly IUserRedirectService _redirectService;
 
     public ElectorController(
         IElectorService electorService,
-        IElectionService electionService)
+        IElectionService electionService,
+        IUserRedirectService redirectService)
     {
         _electorService = electorService;
         _electionService = electionService;
+        _redirectService = redirectService;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        // 1. Redirecciones de seguridad para Admin y Leader
-        if (User.Identity != null && User.Identity.IsAuthenticated)
+        if (User.Identity?.IsAuthenticated == true)
         {
-            if (User.IsInRole("Admin"))
-            {
-                return RedirectToAction("Index", "Home");
-            }
-            if (User.IsInRole("Leader"))
-            {
-                return RedirectToAction("Index", "Leaders");
-            }
+            var (action, controller) = _redirectService.GetRedirectRoute(User);
+            return RedirectToAction(action, controller);
         }
-
-        // 2. Validar que exista una elección activa
+        
         var elections = await _electionService.GetAllElectionsAsync();
         var activeElection = elections.FirstOrDefault(e => e.Status == ElectionStatus.Active);
         if (activeElection == null)
         {
             return View("NoElection");
         }
-
-        ViewBag.ElectionName = activeElection.Name;
-        return View(new VerifyElectorDocumentViewModel());
+        
+        return View(new VerifyElectorDocumentViewModel { ElectionName = activeElection.Name });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> VerifyDocument(VerifyElectorDocumentViewModel model)
     {
-        if (User.Identity != null && User.Identity.IsAuthenticated)
+        if (User.Identity?.IsAuthenticated == true)
         {
-            if (User.IsInRole("Admin")) return RedirectToAction("Index", "Home");
-            if (User.IsInRole("Leader")) return RedirectToAction("Index", "Leaders");
+            var (action, controller) = _redirectService.GetRedirectRoute(User);
+            return RedirectToAction(action, controller);
         }
 
         var elections = await _electionService.GetAllElectionsAsync();
@@ -66,7 +59,7 @@ public class ElectorController : Controller
             return View("NoElection");
         }
 
-        ViewBag.ElectionName = activeElection.Name;
+        model.ElectionName = activeElection.Name;
 
         if (!ModelState.IsValid)
         {
@@ -80,7 +73,6 @@ public class ElectorController : Controller
             return View("Index", model);
         }
 
-        // Guardar ciudadano verificado en la sesión
         HttpContext.Session.SetInt32("ElectorId", result.Value.Id);
         HttpContext.Session.SetString("ElectorName", $"{result.Value.FirstName} {result.Value.LastName}");
         HttpContext.Session.SetString("ElectorEmail", result.Value.Email);
@@ -88,6 +80,7 @@ public class ElectorController : Controller
 
         HttpContext.Session.Remove("OcrValidated");
         HttpContext.Session.Remove("OtpValidated");
+        HttpContext.Session.Remove("AnonymousBallotId");
 
         return RedirectToAction("ValidateIdentity");
     }
@@ -121,14 +114,15 @@ public class ElectorController : Controller
 
         if (documentImage == null || documentImage.Length == 0)
         {
-            ModelState.AddModelError(string.Empty, "Debe seleccionar la imagen física de su cédula.");
+            ModelState.AddModelError(string.Empty, "Debe subir una imagen de su cédula para validar su identidad.");
             return View();
         }
 
-        var allowedTypes = new[] { "image/jpeg", "image/png", "image/jpg" };
-        if (!allowedTypes.Contains(documentImage.ContentType.ToLower()))
+        var extension = System.IO.Path.GetExtension(documentImage.FileName).ToLower();
+        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png" };
+        if (!allowedExtensions.Contains(extension))
         {
-            ModelState.AddModelError(string.Empty, "Solo se admiten archivos de tipo imagen (.png, .jpg, .jpeg).");
+            ModelState.AddModelError(string.Empty, "El archivo seleccionado no tiene un formato de imagen válido.");
             return View();
         }
 
@@ -146,7 +140,6 @@ public class ElectorController : Controller
             return View();
         }
 
-        // Enviar OTP una vez que la validación OCR fue exitosa
         var otpResult = await _electorService.SendOtpAsync(electorId.Value);
         if (otpResult.IsFailure)
         {
@@ -170,24 +163,9 @@ public class ElectorController : Controller
         }
 
         var email = HttpContext.Session.GetString("ElectorEmail");
-        var maskedEmail = "";
-        if (!string.IsNullOrEmpty(email) && email.Contains('@'))
-        {
-            var parts = email.Split('@');
-            var local = parts[0];
-            var domain = parts[1];
-            if (local.Length <= 2)
-            {
-                maskedEmail = $"{local[0]}*@{domain}";
-            }
-            else
-            {
-                maskedEmail = $"{local[0]}{new string('*', local.Length - 2)}{local[^1]}@{domain}";
-            }
-        }
-        ViewBag.MaskedEmail = maskedEmail;
+        var maskedEmail = MaskEmail(email);
 
-        return View(new VerifyOtpViewModel());
+        return View(new VerifyOtpViewModel { MaskedEmail = maskedEmail });
     }
 
     [HttpPost]
@@ -202,22 +180,7 @@ public class ElectorController : Controller
         }
 
         var email = HttpContext.Session.GetString("ElectorEmail");
-        var maskedEmail = "";
-        if (!string.IsNullOrEmpty(email) && email.Contains('@'))
-        {
-            var parts = email.Split('@');
-            var local = parts[0];
-            var domain = parts[1];
-            if (local.Length <= 2)
-            {
-                maskedEmail = $"{local[0]}*@{domain}";
-            }
-            else
-            {
-                maskedEmail = $"{local[0]}{new string('*', local.Length - 2)}{local[^1]}@{domain}";
-            }
-        }
-        ViewBag.MaskedEmail = maskedEmail;
+        model.MaskedEmail = MaskEmail(email);
 
         if (!ModelState.IsValid)
         {
@@ -232,6 +195,16 @@ public class ElectorController : Controller
         }
 
         HttpContext.Session.SetString("OtpValidated", "true");
+
+        var ballotResult = await _electorService.StartBallotAsync(electorId.Value);
+        if (ballotResult.IsFailure)
+        {
+            HttpContext.Session.Remove("OtpValidated");
+            ModelState.AddModelError(string.Empty, ballotResult.Error);
+            return View(model);
+        }
+
+        HttpContext.Session.SetString("AnonymousBallotId", ballotResult.Value);
 
         return RedirectToAction(nameof(ElectiveOffices));
     }
@@ -266,20 +239,20 @@ public class ElectorController : Controller
         var electorId = HttpContext.Session.GetInt32("ElectorId");
         var ocrValidated = HttpContext.Session.GetString("OcrValidated");
         var otpValidated = HttpContext.Session.GetString("OtpValidated");
+        var ballotId = HttpContext.Session.GetString("AnonymousBallotId");
 
-        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true" || string.IsNullOrWhiteSpace(ballotId))
         {
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _electorService.GetAvailableOfficesAsync(electorId.Value);
+        var result = await _electorService.GetAvailableOfficesAsync(electorId.Value, ballotId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
             return RedirectToAction(nameof(Index));
         }
 
-        ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
         return View(result.Value);
     }
 
@@ -290,30 +263,30 @@ public class ElectorController : Controller
         var electorId = HttpContext.Session.GetInt32("ElectorId");
         var ocrValidated = HttpContext.Session.GetString("OcrValidated");
         var otpValidated = HttpContext.Session.GetString("OtpValidated");
+        var ballotId = HttpContext.Session.GetString("AnonymousBallotId");
 
-        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true" || string.IsNullOrWhiteSpace(ballotId))
         {
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _electorService.FinalizeVotingAsync(electorId.Value);
+        var result = await _electorService.FinalizeVotingAsync(electorId.Value, ballotId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
             return RedirectToAction(nameof(ElectiveOffices));
         }
 
-        // Recuperar el nombre del elector para mostrar en la pantalla de éxito
         var electorName = HttpContext.Session.GetString("ElectorName");
         TempData["SuccessElectorName"] = electorName;
 
-        // Limpiar todas las variables de sesión del elector para evitar reingresos
         HttpContext.Session.Remove("ElectorId");
         HttpContext.Session.Remove("OcrValidated");
         HttpContext.Session.Remove("OtpValidated");
         HttpContext.Session.Remove("ElectorName");
         HttpContext.Session.Remove("ElectorEmail");
         HttpContext.Session.Remove("ElectorDocument");
+        HttpContext.Session.Remove("AnonymousBallotId");
         HttpContext.Session.Clear();
 
         return RedirectToAction(nameof(VotingSuccess));
@@ -328,8 +301,7 @@ public class ElectorController : Controller
             return RedirectToAction(nameof(Index));
         }
         
-        ViewBag.ElectorName = successElectorName;
-        return View();
+        return View(new VotingSuccessViewModel { ElectorName = successElectorName });
     }
 
     [HttpGet]
@@ -338,20 +310,20 @@ public class ElectorController : Controller
         var electorId = HttpContext.Session.GetInt32("ElectorId");
         var ocrValidated = HttpContext.Session.GetString("OcrValidated");
         var otpValidated = HttpContext.Session.GetString("OtpValidated");
+        var ballotId = HttpContext.Session.GetString("AnonymousBallotId");
 
-        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true" || string.IsNullOrWhiteSpace(ballotId))
         {
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, officeId);
+        var result = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, ballotId, officeId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
             return RedirectToAction(nameof(ElectiveOffices));
         }
 
-        ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
         return View(result.Value);
     }
 
@@ -362,38 +334,55 @@ public class ElectorController : Controller
         var electorId = HttpContext.Session.GetInt32("ElectorId");
         var ocrValidated = HttpContext.Session.GetString("OcrValidated");
         var otpValidated = HttpContext.Session.GetString("OtpValidated");
+        var ballotId = HttpContext.Session.GetString("AnonymousBallotId");
 
-        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true")
+        if (!electorId.HasValue || ocrValidated != "true" || otpValidated != "true" || string.IsNullOrWhiteSpace(ballotId))
         {
             return RedirectToAction(nameof(Index));
         }
 
         if (!ModelState.IsValid)
         {
-            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, model.OfficeId);
+            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, ballotId, model.OfficeId);
             if (detailsResult.IsFailure)
             {
                 TempData["ErrorMessage"] = detailsResult.Error;
                 return RedirectToAction(nameof(ElectiveOffices));
             }
-            ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
             return View(detailsResult.Value);
         }
 
-        var result = await _electorService.SaveVoteAsync(electorId.Value, model.OfficeId, model.SelectedAssignmentId);
+        var result = await _electorService.SaveVoteAsync(electorId.Value, ballotId, model.OfficeId, model.SelectedAssignmentId);
         if (result.IsFailure)
         {
             ModelState.AddModelError(string.Empty, result.Error);
-            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, model.OfficeId);
+            var detailsResult = await _electorService.GetOfficeDetailsForVotingAsync(electorId.Value, ballotId, model.OfficeId);
             if (detailsResult.IsFailure)
             {
                 TempData["ErrorMessage"] = detailsResult.Error;
                 return RedirectToAction(nameof(ElectiveOffices));
             }
-            ViewBag.ElectorName = HttpContext.Session.GetString("ElectorName");
             return View(detailsResult.Value);
         }
 
         return RedirectToAction(nameof(ElectiveOffices));
+    }
+
+    private string MaskEmail(string? email)
+    {
+        if (string.IsNullOrEmpty(email) || !email.Contains('@'))
+        {
+            return string.Empty;
+        }
+
+        var parts = email.Split('@');
+        var local = parts[0];
+        var domain = parts[1];
+        if (local.Length <= 2)
+        {
+            return $"{local[0]}*@{domain}";
+        }
+
+        return $"{local[0]}{new string('*', local.Length - 2)}{local[^1]}@{domain}";
     }
 }

@@ -1,4 +1,6 @@
-using Application.Interfaces;
+using Application.Interfaces.Communications;
+using Application.Interfaces.IdentityAndAccess;
+using Application.Interfaces.Voting.Verification;
 using Domain.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

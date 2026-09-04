@@ -1,15 +1,20 @@
 using Application.Config;
 using Persistence.Config;
 using Shared.Config;
-
-using Persistence.Context;
+using Application.Interfaces.IdentityAndAccess;
+using Application.Interfaces.Storage;
 
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Web.Security;
+using Persistence.Context;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, Web.Services.CurrentUserService>();
+builder.Services.AddScoped<IFileStorageService, Web.Services.FileStorageService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -19,6 +24,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(2);
     });
 
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddPersistenceRepository(builder.Configuration);
 builder.Services.AddApplicationServices();
 builder.Services.AddSharedServices(builder.Configuration);

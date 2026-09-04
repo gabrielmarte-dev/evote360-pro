@@ -11,10 +11,7 @@
         <p class="mt-2 text-sm text-gray-600">Gestione e inicie los procesos electorales del sistema, controlando sus estados y visualizando sus históricos.</p>
     </div>
     <div class="mt-4 sm:mt-0 flex gap-x-3">
-        <a asp-controller="Home" asp-action="Index" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
-            Volver al Panel
-        </a>
-        <a asp-action="Create" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
+        <a asp-action="Create" class="inline-flex items-center justify-center rounded-md border border-transparent bg-sky-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-colors">
             Nueva Elección
         </a>
     </div>
@@ -97,23 +94,23 @@
                                 @(string.IsNullOrEmpty(election.Description) ? "Sin descripción" : election.Description)
                             </td>
                             <td class="whitespace-nowrap px-3 py-4 text-sm">
-                                @if (election.Status == ElectionStatus.Pending)
+                                @switch (election.Status)
                                 {
-                                    <span class="inline-flex items-center rounded-md bg-yellow-50 px-2.5 py-0.5 text-xs font-semibold text-yellow-800 ring-1 ring-inset ring-yellow-600/20">
-                                        Pendiente
-                                    </span>
-                                }
-                                else if (election.Status == ElectionStatus.Active)
-                                {
-                                    <span class="inline-flex items-center rounded-md bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-800 ring-1 ring-inset ring-green-600/20">
-                                        Activa
-                                    </span>
-                                }
-                                else if (election.Status == ElectionStatus.Finished)
-                                {
-                                    <span class="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800 ring-1 ring-inset ring-blue-600/20">
-                                        Finalizada
-                                    </span>
+                                    case ElectionStatus.Pending:
+                                        <span class="inline-flex items-center rounded-md bg-yellow-50 px-2.5 py-0.5 text-xs font-semibold text-yellow-800 ring-1 ring-inset ring-yellow-600/20">
+                                            Pendiente
+                                        </span>
+                                        break;
+                                    case ElectionStatus.Active:
+                                        <span class="inline-flex items-center rounded-md bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-800 ring-1 ring-inset ring-green-600/20">
+                                            Activa
+                                        </span>
+                                        break;
+                                    case ElectionStatus.Finished:
+                                        <span class="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800 ring-1 ring-inset ring-blue-600/20">
+                                            Finalizada
+                                        </span>
+                                        break;
                                 }
                             </td>
                             <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
@@ -123,7 +120,7 @@
                                 @if (election.Status == ElectionStatus.Pending)
                                 {
                                     <form asp-action="Activate" asp-route-id="@election.Id" method="post" class="inline">
-                                        <button type="submit" class="inline-flex items-center justify-center rounded bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600 shadow-sm hover:bg-indigo-100 transition-colors">
+                                        <button type="submit" class="inline-flex items-center justify-center rounded bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-600 shadow-sm hover:bg-sky-100 transition-colors">
                                             Activar
                                         </button>
                                     </form>

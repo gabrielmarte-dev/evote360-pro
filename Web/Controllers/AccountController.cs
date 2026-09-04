@@ -1,20 +1,24 @@
-using System.Security.Claims;
-using Application.Interfaces;
+using Application.Interfaces.IdentityAndAccess;
 using Application.ViewModels.Account;
-using Domain.Enums;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Web.Security;
 
 namespace Web.Controllers;
 
 public class AccountController : Controller
 {
     private readonly IUserService _userService;
+    private readonly AuthOptions _authOptions;
+    private readonly IUserRedirectService _redirectService;
 
-    public AccountController(IUserService userService)
+    public AccountController(IUserService userService, IOptions<AuthOptions> authOptions, IUserRedirectService redirectService)
     {
         _userService = userService;
+        _authOptions = authOptions.Value;
+        _redirectService = redirectService;
     }
 
     [HttpGet]
@@ -22,7 +26,8 @@ public class AccountController : Controller
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToHomeBasedOnRole();
+            var (action, controller) = _redirectService.GetRedirectRoute(User);
+            return RedirectToAction(action, controller);
         }
         return View(new LoginViewModel());
     }
@@ -44,32 +49,25 @@ public class AccountController : Controller
         }
 
         var user = result.Value;
-        var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, $"{user.FirstName} {user.LastName}"),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(ClaimTypes.Role, user.Role.ToString()),
-            new Claim("PoliticalPartyId", user.PoliticalPartyId?.ToString() ?? "")
-        };
+        var principal = ClaimsPrincipalFactory.Create(user);
 
-        var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         var authProperties = new AuthenticationProperties
         {
             IsPersistent = true,
-            ExpiresUtc = DateTimeOffset.UtcNow.AddHours(2)
+            ExpiresUtc = DateTimeOffset.UtcNow.AddHours(_authOptions.SessionDurationHours)
         };
 
         await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme, 
-            new ClaimsPrincipal(claimsIdentity), 
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
             authProperties);
 
-        return RedirectToHomeBasedOnRole(user.Role);
+        var (action, controller) = _redirectService.GetRedirectRoute(user.Role);
+        return RedirectToAction(action, controller);
     }
 
     [HttpPost]
-    [HttpGet]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -82,29 +80,4 @@ public class AccountController : Controller
         return View();
     }
 
-    private IActionResult RedirectToHomeBasedOnRole()
-    {
-        if (User.IsInRole(UserRole.Admin.ToString()))
-        {
-            return RedirectToAction("Index", "Home");
-        }
-        if (User.IsInRole(UserRole.Leader.ToString()))
-        {
-            return RedirectToAction("Index", "Leaders");
-        }
-        return RedirectToAction("Index", "Home");
-    }
-
-    private IActionResult RedirectToHomeBasedOnRole(UserRole role)
-    {
-        if (role == UserRole.Admin)
-        {
-            return RedirectToAction("Index", "Home");
-        }
-        if (role == UserRole.Leader)
-        {
-            return RedirectToAction("Index", "Leaders");
-        }
-        return RedirectToAction("Index", "Home");
-    }
 }

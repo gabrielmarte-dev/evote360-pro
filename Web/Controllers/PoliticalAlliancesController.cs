@@ -1,96 +1,65 @@
-using Application.Dtos.PoliticalAlliance;
-using Application.Interfaces;
 using Application.ViewModels.PoliticalAlliance;
-using Application.ViewModels.PoliticalParty;
-using Domain.Enums;
+using Application.Common.Mappings;
 using Domain.Interfaces;
+using Web.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using Application.Interfaces.PoliticalOrganizations;
+using Application.Interfaces.IdentityAndAccess;
 
 namespace Web.Controllers;
 
 [Authorize(Roles = "Leader")]
+[RequireAssignedParty]
 public class PoliticalAlliancesController : Controller
 {
     private readonly IPoliticalAllianceService _politicalAllianceService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IElectionRepository _electionRepository;
 
     public PoliticalAlliancesController(
         IPoliticalAllianceService politicalAllianceService,
-        IUserRepository userRepository)
+        ICurrentUserService currentUserService,
+        IElectionRepository electionRepository)
     {
         _politicalAllianceService = politicalAllianceService;
-        _userRepository = userRepository;
+        _currentUserService = currentUserService;
+        _electionRepository = electionRepository;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var dtos = await _politicalAllianceService.GetListAlliancesForPartyAsync(partyId);
+        var viewModels = dtos.Select(d => d.ToViewModel()).ToList();
+
+        var indexViewModel = new PoliticalAllianceIndexViewModel
         {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
+            LeaderPartyId = partyId,
+            Alliances = viewModels
+        };
 
-        var dtos = await _politicalAllianceService.GetListAlliancesForPartyAsync(partyId.Value);
-        var viewModels = dtos.Select(d => new PoliticalAllianceViewModel
-        {
-            Id = d.Id,
-            RequestingPartyId = d.RequestingPartyId,
-            RequestingPartyName = d.RequestingPartyName,
-            RequestingPartyAcronym = d.RequestingPartyAcronym,
-            RequestingPartyLogoUrl = d.RequestingPartyLogoUrl,
-            ReceivingPartyId = d.ReceivingPartyId,
-            ReceivingPartyName = d.ReceivingPartyName,
-            ReceivingPartyAcronym = d.ReceivingPartyAcronym,
-            ReceivingPartyLogoUrl = d.ReceivingPartyLogoUrl,
-            Status = d.Status,
-            StatusDescription = d.StatusDescription,
-            RequestedAt = d.RequestedAt,
-            RespondedAt = d.RespondedAt,
-            IsActive = d.IsActive
-        }).ToList();
+        var activeElection = await _electionRepository.GetActiveElectionAsync();
+        ViewBag.IsElectionActive = activeElection != null;
 
-        // Guardamos el partyId del dirigente en el ViewBag para filtrar en la vista
-        ViewBag.LeaderPartyId = partyId.Value;
-
-        return View(viewModels);
+        return View(indexViewModel);
     }
 
     [HttpGet]
     public async Task<IActionResult> Create()
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
 
-        // Validar si el partido ya cuenta con una alianza activa antes de permitir crear una
-        var alliances = await _politicalAllianceService.GetListAlliancesForPartyAsync(partyId.Value);
-        if (alliances.Any(a => a.IsActive && a.Status == AllianceStatus.Accepted))
+        var canRequestResult = await _politicalAllianceService.CanRequestAllianceAsync(partyId);
+        if (canRequestResult.IsFailure)
         {
-            TempData["ErrorMessage"] = "Su partido político ya cuenta con una alianza activa vigente.";
+            TempData["ErrorMessage"] = canRequestResult.Error;
             return RedirectToAction(nameof(Index));
         }
 
-        var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId.Value);
-        var availableParties = availablePartiesDtos.Select(p => new PoliticalPartyViewModel
-        {
-            Id = p.Id,
-            Name = p.Name,
-            Acronym = p.Acronym,
-            Description = p.Description,
-            LogoUrl = p.LogoUrl,
-            IsActive = p.IsActive,
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt
-        }).ToList();
+        var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId);
+        var availableParties = availablePartiesDtos.Select(p => p.ToViewModel()).ToList();
 
         var model = new SendAllianceRequestViewModel
         {
@@ -104,49 +73,22 @@ public class PoliticalAlliancesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(SendAllianceRequestViewModel model)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
 
         if (!ModelState.IsValid)
         {
-            var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId.Value);
-            model.AvailableParties = availablePartiesDtos.Select(p => new PoliticalPartyViewModel
-            {
-                Id = p.Id,
-                Name = p.Name,
-                Acronym = p.Acronym,
-                Description = p.Description,
-                LogoUrl = p.LogoUrl,
-                IsActive = p.IsActive,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt
-            }).ToList();
-
+            var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId);
+            model.AvailableParties = availablePartiesDtos.Select(p => p.ToViewModel()).ToList();
             return View(model);
         }
 
-        var result = await _politicalAllianceService.SendAllianceRequestAsync(partyId.Value, model.ReceivingPartyId);
+        var result = await _politicalAllianceService.SendAllianceRequestAsync(partyId, model.ReceivingPartyId);
         if (result.IsFailure)
         {
             ModelState.AddModelError(string.Empty, result.Error);
             
-            var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId.Value);
-            model.AvailableParties = availablePartiesDtos.Select(p => new PoliticalPartyViewModel
-            {
-                Id = p.Id,
-                Name = p.Name,
-                Acronym = p.Acronym,
-                Description = p.Description,
-                LogoUrl = p.LogoUrl,
-                IsActive = p.IsActive,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt
-            }).ToList();
-
+            var availablePartiesDtos = await _politicalAllianceService.GetAvailablePartiesForRequestAsync(partyId);
+            model.AvailableParties = availablePartiesDtos.Select(p => p.ToViewModel()).ToList();
             return View(model);
         }
 
@@ -158,14 +100,8 @@ public class PoliticalAlliancesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Accept(int id)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
-
-        var result = await _politicalAllianceService.AcceptAllianceRequestAsync(id, partyId.Value);
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var result = await _politicalAllianceService.AcceptAllianceRequestAsync(id, partyId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
@@ -182,14 +118,8 @@ public class PoliticalAlliancesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int id)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
-
-        var result = await _politicalAllianceService.RejectAllianceRequestAsync(id, partyId.Value);
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var result = await _politicalAllianceService.RejectAllianceRequestAsync(id, partyId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
@@ -206,14 +136,8 @@ public class PoliticalAlliancesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(int id)
     {
-        var partyId = await GetLeaderPartyIdAsync();
-        if (!partyId.HasValue)
-        {
-            TempData["ErrorMessage"] = "Usted no tiene un partido político asignado. Por favor, póngase en contacto con el administrador.";
-            return RedirectToAction("Index", "Leaders");
-        }
-
-        var result = await _politicalAllianceService.CancelAllianceRequestAsync(id, partyId.Value);
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var result = await _politicalAllianceService.CancelAllianceRequestAsync(id, partyId);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error;
@@ -226,14 +150,21 @@ public class PoliticalAlliancesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<int?> GetLeaderPartyIdAsync()
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Terminate(int id)
     {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (claim == null || !int.TryParse(claim.Value, out var userId))
+        var partyId = (await _currentUserService.GetPoliticalPartyIdAsync())!.Value;
+        var result = await _politicalAllianceService.TerminateAllianceAsync(id, partyId);
+        if (result.IsFailure)
         {
-            return null;
+            TempData["ErrorMessage"] = result.Error;
         }
-        var user = await _userRepository.GetByIdAsync(userId);
-        return user?.PoliticalPartyId;
+        else
+        {
+            TempData["SuccessMessage"] = "Alianza terminada correctamente.";
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 }

@@ -1,9 +1,6 @@
 using Application.Dtos.Email;
-using Application.Interfaces;
-using System;
-using System.IO;
+using Application.Interfaces.Communications;
 using System.Reflection;
-using System.Threading.Tasks;
 
 namespace Shared.Email;
 
@@ -23,7 +20,7 @@ public class EmailService : IEmailService
             .Replace("{Name}", System.Net.WebUtility.HtmlEncode(dto.Name))
             .Replace("{Code}", System.Net.WebUtility.HtmlEncode(dto.Code));
 
-        await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Código de Verificación OTP", bodyHtml);
+        await _emailSender.SendEmailAsync(dto.Email, "Código de verificación para votar", bodyHtml);
     }
 
     public async Task SendVotingSummaryEmailAsync(VotingSummaryEmailDto dto)
@@ -38,7 +35,7 @@ public class EmailService : IEmailService
             .Replace("{Name}", System.Net.WebUtility.HtmlEncode(dto.Name))
             .Replace("{SummaryText}", encodedSummary);
 
-        await _emailSender.SendEmailAsync(dto.Email, "eVote360 Pro - Resumen de Voto Registrado", bodyHtml);
+        await _emailSender.SendEmailAsync(dto.Email, "Resumen de su participación electoral", bodyHtml);
     }
 
     private string LoadTemplate(string templateName)

@@ -27,6 +27,10 @@ public class EditUserViewModel
     [DataType(DataType.Password)]
     [Display(Name = "Nueva Contraseña (Opcional)")]
     public string? Password { get; set; }
+    
+    [DataType(DataType.Password)]
+    [Display(Name = "Confirmar contraseña (Opcional)")]
+    public string? ConfirmPassword { get; set; }
 
     [Required(ErrorMessage = "El rol es obligatorio.")]
     [Display(Name = "Rol")]
@@ -37,4 +41,6 @@ public class EditUserViewModel
 
     [Display(Name = "Estado Activo")]
     public bool IsActive { get; set; }
+
+    public System.Collections.Generic.List<Application.ViewModels.PoliticalParty.PoliticalPartyViewModel> AvailableParties { get; set; } = new();
 }

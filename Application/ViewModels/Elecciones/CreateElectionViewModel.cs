@@ -13,7 +13,7 @@ public class CreateElectionViewModel
     [Required(ErrorMessage = "La fecha de la elección es obligatoria.")]
     [Display(Name = "Fecha de la Elección")]
     [DataType(DataType.Date)]
-    public DateOnly ElectionDate { get; set; }
+    public DateOnly ElectionDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
 
     [Display(Name = "Descripción")]
     [StringLength(250, ErrorMessage = "La descripción no puede superar los 250 caracteres.")]
